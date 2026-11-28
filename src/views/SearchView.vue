@@ -145,7 +145,7 @@ watch(searchQuery, () => {
 .comics-error {
   padding: 24px 16px;
   text-align: center;
-  color: #aaa;
+  color: var(--theme-text-weak);
 }
 .comics-error button {
   margin-top: 12px;

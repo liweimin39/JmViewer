@@ -1,5 +1,15 @@
-// 全部可选主题（类名约定为 `${值}-theme`，定义在 src/styles/theme.css）
-const THEME_VALUES = ['pink', 'blue', 'green', 'purple', 'gray', 'dark', 'orange']
+import {
+    applyCustomTheme,
+    clearCustomThemeVars,
+    findCustomTheme,
+    loadCustomThemes,
+    newCustomThemeId,
+    normalizeCustomName,
+    saveCustomThemes,
+} from '@/utils/customTheme.js'
+
+// 全部内置主题（类名约定为 `${值}-theme`，定义在 src/styles/theme.css）
+const THEME_VALUES = ['pink', 'blue', 'green', 'purple', 'gray', 'dark', 'orange', 'deep-orange']
 
 // 漫画图片加载方式：
 // - direct：原实现，Image 直链 + crossOrigin + canvas.toDataURL
@@ -15,20 +25,42 @@ const SWITCH_VALUES = ['off', 'on']
 const TEXT_KEYS = ['api_proxy_url', 'api_proxy_key']
 const MAX_TEXT_LENGTH = 512
 
+/** 是否为自定义主题标识（custom:<id>） */
+function isCustomTheme(value) {
+    return typeof value === 'string' && value.startsWith('custom:')
+}
+
+/** 同步移动端状态栏颜色 */
+function syncThemeColor() {
+    const meta = document.getElementById('theme-color-meta')
+    if (!meta) return
+    const bg = getComputedStyle(document.documentElement)
+        .getPropertyValue('--theme-primary-light')
+        .trim()
+    if (bg) meta.setAttribute('content', bg)
+}
+
 /**
- * 把主题类应用到 <html>：先摘掉所有已知主题类，再挂上新的那个。
- * 同时同步 <meta name="theme-color">，让移动端地址栏 / 状态栏颜色跟随主题。
- * @param {string} theme 主题标识
+ * 把主题应用到 <html>：先摘掉所有内置主题类，再按类型挂类或写内联变量。
+ * @param {string} theme 内置主题标识或 custom:<id>
  */
 function applyTheme(theme) {
     const el = document.documentElement
     el.classList.remove(...THEME_VALUES.map((value) => `${value}-theme`))
-    el.classList.add(`${theme}-theme`)
-    const meta = document.getElementById('theme-color-meta')
-    if (meta) {
-        const bg = getComputedStyle(el).getPropertyValue('--theme-primary-light').trim()
-        if (bg) meta.setAttribute('content', bg)
+
+    if (isCustomTheme(theme)) {
+        const custom = findCustomTheme(theme.slice(7))
+        if (custom) {
+            applyCustomTheme(custom.colors)
+            syncThemeColor()
+            return
+        }
+        theme = 'pink'
     }
+
+    clearCustomThemeVars()
+    el.classList.add(`${theme}-theme`)
+    syncThemeColor()
 }
 
 class Setting{
@@ -63,6 +95,7 @@ class Setting{
     }
     init(){
         for(let key in this.#settingValues){
+            if(key==='app_theme')continue
             let value=localStorage.getItem(key)
             if(value===null)continue
             if(this.#settingValues[key].includes(value)){
@@ -74,6 +107,13 @@ class Setting{
         for(const key of this.#textKeys){
             const value=localStorage.getItem(key)
             if(value!==null)this.#options[key]=value.trim().slice(0,MAX_TEXT_LENGTH)
+        }
+        // 主题：内置值或 custom:<id>（对应一条已保存的自定义主题）
+        const storedTheme=localStorage.getItem('app_theme')
+        if(this.#isValidTheme(storedTheme)){
+            this.#options.app_theme=storedTheme
+        }else{
+            localStorage.setItem('app_theme',this.#options.app_theme)
         }
         applyTheme(this.#options.app_theme)
     }
@@ -99,11 +139,46 @@ class Setting{
             localStorage.removeItem(key)
         }
     }
+    #isValidTheme(theme){
+        if(THEME_VALUES.includes(theme))return true
+        return isCustomTheme(theme) && !!findCustomTheme(theme.slice(7))
+    }
     setTheme(theme){
-        if(!THEME_VALUES.includes(theme))return
+        if(!this.#isValidTheme(theme))return
         localStorage.setItem('app_theme',theme)
         this.#options.app_theme=theme
         applyTheme(theme)
+    }
+    /** 全部已保存的自定义主题 */
+    get customThemes(){
+        return loadCustomThemes()
+    }
+    /**
+     * 新建或更新一套自定义主题，保存后立即应用
+     * @param {{id?:string, name:string, colors:object}} data
+     */
+    saveCustomTheme(data){
+        const list=loadCustomThemes()
+        const name=normalizeCustomName(data?.name)
+        const colors={...data?.colors}
+        const index=data?.id?list.findIndex((item)=>item.id===data.id):-1
+        let saved
+        if(index>=0){
+            saved={...list[index],name,colors}
+            list[index]=saved
+        }else{
+            saved={id:newCustomThemeId(),name,colors}
+            list.push(saved)
+        }
+        saveCustomThemes(list)
+        this.setTheme(`custom:${saved.id}`)
+        return saved
+    }
+    deleteCustomTheme(id){
+        saveCustomThemes(loadCustomThemes().filter((item)=>item.id!==id))
+        if(this.#options.app_theme===`custom:${id}`){
+            this.setTheme('pink')
+        }
     }
     get using_imgserver_index(){
         return this.#options.using_imgserver_index

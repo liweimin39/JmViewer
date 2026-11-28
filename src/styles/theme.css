@@ -4,7 +4,8 @@
    1. 全部颜色统一抽取为 CSS 变量，集中定义在本文件；
    2. 未指定主题类时由 :root 兜底，因此粉色主题即为默认主题；
    3. 切换主题只需在 <html> 上挂主题类，例如 <html class="blue-theme">
-      （可选：green-theme / purple-theme / gray-theme / dark-theme / orange-theme）。
+      （可选：green-theme / purple-theme / gray-theme / dark-theme / orange-theme /
+      deep-orange-theme）。
    4. 前 49 个变量与原项目一一对应、取值完全照搬；末尾 11 个
       「扩展变量」是原项目没有的新页面（下载/用户/历史/设置）所需的补充。
    ========================================================================== */
@@ -632,6 +633,97 @@
   --theme-success: #2e7d32;
   --theme-success-soft: #f3fbf6;
   --theme-success-border: #cfe9d8;
+}
+
+/* ===== 深橙主题（暗色，移植自原项目 deep-orange-theme） ===== */
+.deep-orange-theme {
+  color-scheme: dark;
+
+  /* 基础颜色 */
+  --theme-bg: #1a100c;
+  --theme-text: #f0e0d0;
+  --theme-text-strong: #ffb890;
+  --theme-text-title: #ff7043;
+  --theme-text-heading: #f5d8c0;
+  --theme-text-option: #e8c8b0;
+  --theme-text-inverse: #ffffff;
+  --theme-text-on-accent: #2a1408;
+  --theme-logo: #ff8a50;
+
+  /* 主色 */
+  --theme-primary: #c05030;
+  --theme-primary-light: #3a1c10;
+  --theme-primary-lighter: #2a1408;
+  --theme-primary-soft: #45200f;
+  --theme-primary-wash: #3d1a0c;
+  --theme-card-bg: #23140e;
+  --theme-menu-bg: #1c110b;
+
+  /* 强调色 */
+  --theme-accent: #ff6d3a;
+  --theme-accent-light: #8a3a20;
+  --theme-accent-soft: #ff8858;
+  --theme-accent-main: #ff7845;
+  --theme-accent-pale: #a05030;
+  --theme-accent-muted: #c07858;
+  --theme-accent-bright: #ff7a4d;
+  --theme-accent-strong: #ff4a18;
+  --theme-accent-deep: #ff9e70;
+
+  /* 渐变色 */
+  --theme-gradient-end: #583020;
+
+  /* 边框线条 */
+  --theme-border: #ff5722;
+  --theme-border-light: #6a3020;
+  --theme-title-underline: #8a4028;
+
+  /* 背景色 */
+  --theme-banner-bg: #0e0804;
+  --theme-neutral-bg: #282018;
+  --theme-image-bg: #484038;
+
+  /* 阴影 */
+  --theme-shadow: #4a2010;
+  --theme-shadow-strong: #000000;
+
+  /* 遮罩与半透明 */
+  --theme-overlay: rgba(0, 0, 0, 0.7);
+  --theme-overlay-strong: rgba(0, 0, 0, 0.75);
+  --theme-overlay-gradient: rgba(0, 0, 0, 0.9);
+  --theme-loading-overlay: rgba(0, 0, 0, 0.6);
+  --theme-input-bg: rgba(255, 255, 255, 0.12);
+
+  /* 加载动画 */
+  --theme-loading: rgb(240, 90, 30);
+  --theme-loading-shadow: #ff7043;
+  --theme-loading-bg: #d84315;
+  --theme-loading-glow: #ff6e40;
+
+  /* 状态色 */
+  --theme-warning: #ffb340;
+  --theme-warning-bg: rgb(120, 70, 30);
+  --theme-danger: #ff5252;
+
+  /* 进度条 */
+  --theme-progress-bg: #783010;
+  --theme-progress-border: #ff7043;
+  --theme-progress-frame: #f0e0d0;
+
+  /* 扩展变量（原项目没有的新页面所需） */
+  --theme-surface: #23140e;
+  --theme-accent-wash: #2b1a10;
+  --theme-accent-wash-strong: #45200f;
+  --theme-text-body: #e8d6c8;
+  --theme-text-muted: #c0a48e;
+  --theme-text-weak: #957863;
+  --theme-text-placeholder: #6e5646;
+  --theme-border-soft: #35231b;
+  --theme-danger-soft: #3a1e18;
+  --theme-danger-border: #6b3a2a;
+  --theme-success: #4ade80;
+  --theme-success-soft: #16241a;
+  --theme-success-border: #2c4a33;
 }
 
 /* ===== 主题基础颜色应用 ===== */

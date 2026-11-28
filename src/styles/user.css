@@ -39,6 +39,49 @@
   border-radius: 5px;
   box-sizing: border-box;
 }
+
+/* 浮动标签：聚焦或已有内容时，提示文字移到输入框左上角 */
+.float-field {
+  position: relative;
+  display: block;
+  margin-bottom: 15px;
+}
+.float-field input {
+  width: 100%;
+  margin-bottom: 0;
+  padding: 18px 10px 6px;
+  border: 1px solid var(--theme-border-soft);
+  border-radius: 5px;
+  box-sizing: border-box;
+  background: transparent;
+  color: var(--theme-text-body);
+  font-size: 15px;
+  outline: none;
+}
+.float-field input:focus {
+  border-color: var(--theme-accent-main);
+}
+.float-field .float-label {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--theme-text-placeholder);
+  font-size: 15px;
+  line-height: 1;
+  pointer-events: none;
+  transition:
+    top 0.15s ease,
+    font-size 0.15s ease,
+    color 0.15s ease;
+}
+.float-field input:focus + .float-label,
+.float-field input:not(:placeholder-shown) + .float-label {
+  top: 8px;
+  transform: none;
+  font-size: 11px;
+  color: var(--theme-accent-main);
+}
 .auth-form button {
   width: 100%;
   padding: 12px;

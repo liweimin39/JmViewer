@@ -21,7 +21,7 @@ async function handleLogin() {
   if (loginState.loading) return
   if (!loginForm.username || !loginForm.password) {
     loginState.msg = '请填写完整信息'
-    loginState.color = '#d9534f'
+    loginState.color = 'var(--theme-danger)'
     return
   }
   loginState.loading = true
@@ -33,7 +33,7 @@ async function handleLogin() {
     emit('logged-in')
   } catch (err) {
     loginState.msg = err.message || '登录失败'
-    loginState.color = '#d9534f'
+    loginState.color = 'var(--theme-danger)'
   } finally {
     loginState.loading = false
   }
@@ -44,12 +44,12 @@ async function handleRegister() {
   const { username, email, password, confirm, gender } = regForm
   if (!username || !email || !password || !confirm) {
     regState.msg = '请填写所有必填项'
-    regState.color = '#d9534f'
+    regState.color = 'var(--theme-danger)'
     return
   }
   if (password !== confirm) {
     regState.msg = '两次密码输入不一致'
-    regState.color = '#d9534f'
+    regState.color = 'var(--theme-danger)'
     return
   }
   regState.loading = true
@@ -61,7 +61,7 @@ async function handleRegister() {
     regState.color = 'green'
   } catch (err) {
     regState.msg = err.message || '注册失败'
-    regState.color = '#d9534f'
+    regState.color = 'var(--theme-danger)'
   } finally {
     regState.loading = false
   }
@@ -71,7 +71,7 @@ async function handleForgot() {
   if (forgotState.loading) return
   if (!forgotForm.email) {
     forgotState.msg = '请输入邮箱'
-    forgotState.color = '#d9534f'
+    forgotState.color = 'var(--theme-danger)'
     return
   }
   forgotState.loading = true
@@ -83,7 +83,7 @@ async function handleForgot() {
     forgotState.color = 'green'
   } catch (err) {
     forgotState.msg = err.message || '发送失败'
-    forgotState.color = '#d9534f'
+    forgotState.color = 'var(--theme-danger)'
   } finally {
     forgotState.loading = false
   }
@@ -133,13 +133,19 @@ async function handleForgot() {
     <!-- 登录 -->
     <div class="auth-form" v-show="activeTab === 'login'">
       <h2>登录</h2>
-      <input type="text" v-model="loginForm.username" placeholder="用户名" />
-      <input
-        type="password"
-        v-model="loginForm.password"
-        placeholder="密码"
-        @keyup.enter="handleLogin"
-      />
+      <label class="float-field">
+        <input type="text" v-model="loginForm.username" placeholder=" " />
+        <span class="float-label">用户名</span>
+      </label>
+      <label class="float-field">
+        <input
+          type="password"
+          v-model="loginForm.password"
+          placeholder=" "
+          @keyup.enter="handleLogin"
+        />
+        <span class="float-label">密码</span>
+      </label>
       <button :disabled="loginState.loading" @click="handleLogin">
         <span class="btn-text" :style="{ display: loginState.loading ? 'none' : 'inline' }"
           >登录</span
@@ -155,10 +161,22 @@ async function handleForgot() {
     <!-- 注册 -->
     <div class="auth-form" v-show="activeTab === 'register'">
       <h2>注册</h2>
-      <input type="text" v-model="regForm.username" placeholder="用户名" />
-      <input type="email" v-model="regForm.email" placeholder="邮箱" />
-      <input type="password" v-model="regForm.password" placeholder="密码" />
-      <input type="password" v-model="regForm.confirm" placeholder="确认密码" />
+      <label class="float-field">
+        <input type="text" v-model="regForm.username" placeholder=" " />
+        <span class="float-label">用户名</span>
+      </label>
+      <label class="float-field">
+        <input type="email" v-model="regForm.email" placeholder=" " />
+        <span class="float-label">邮箱</span>
+      </label>
+      <label class="float-field">
+        <input type="password" v-model="regForm.password" placeholder=" " />
+        <span class="float-label">密码</span>
+      </label>
+      <label class="float-field">
+        <input type="password" v-model="regForm.confirm" placeholder=" " />
+        <span class="float-label">确认密码</span>
+      </label>
       <select v-model="regForm.gender">
         <option value="">性别（可选）</option>
         <option value="Male">男</option>
@@ -179,12 +197,15 @@ async function handleForgot() {
     <!-- 忘记密码 -->
     <div class="auth-form" v-show="activeTab === 'forgot'">
       <h2>重置密码</h2>
-      <input
-        type="email"
-        v-model="forgotForm.email"
-        placeholder="注册邮箱"
-        @keyup.enter="handleForgot"
-      />
+      <label class="float-field">
+        <input
+          type="email"
+          v-model="forgotForm.email"
+          placeholder=" "
+          @keyup.enter="handleForgot"
+        />
+        <span class="float-label">注册邮箱</span>
+      </label>
       <button :disabled="forgotState.loading" @click="handleForgot">
         <span class="btn-text" :style="{ display: forgotState.loading ? 'none' : 'inline' }"
           >发送重置邮件</span

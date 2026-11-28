@@ -71,7 +71,7 @@
 .theme-item.active {
   background: var(--theme-accent-main);
   border-color: var(--theme-accent-main);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 .theme-dot {
   width: 14px;
@@ -79,6 +79,25 @@
   border-radius: 50%;
   border: 1px solid var(--theme-border-soft);
   flex-shrink: 0;
+}
+
+/* 自定义主题：可点击应用，右上角 ✎ 进入编辑 */
+.theme-item-custom {
+  user-select: none;
+}
+.theme-edit {
+  margin-left: 2px;
+  padding: 0 2px;
+  font-size: 13px;
+  opacity: 0.7;
+}
+.theme-item.active .theme-edit {
+  color: var(--theme-text-on-accent);
+}
+.theme-item-add {
+  border-style: dashed;
+  background: transparent;
+  color: var(--theme-accent-main);
 }
 
 /* 选项内独占一行的说明文字 */

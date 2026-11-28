@@ -811,7 +811,7 @@
   color: var(--theme-text-muted);
 }
 .perm-btn.secondary:hover {
-  background: #eee;
+  background: var(--theme-accent-wash);
 }
 
 .perm-recheck {
@@ -896,7 +896,7 @@
 }
 
 .dl-modal-btn.record:hover:not(:disabled) {
-  background: #eee;
+  background: var(--theme-accent-wash);
 }
 
 .dl-modal-btn.files {

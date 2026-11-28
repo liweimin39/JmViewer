@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import LogsPanel from '@/components/setting/LogsPanel.vue'
+import CustomThemeEditor from '@/components/setting/CustomThemeEditor.vue'
 import { offlineStorage } from '@/utils/offlineStorage.js'
 import { setting } from '@/components/general/Setting.js'
 import { jmApi } from '@/api/JmcomicApi.js'
@@ -22,11 +23,40 @@ const themeOptions = [
   { value: 'gray', name: '灰白', color: '#b8b8b8' },
   { value: 'dark', name: '深色', color: '#3a2830' },
   { value: 'orange', name: '橙色', color: '#f0b890' },
+  { value: 'deep-orange', name: '深橙', color: '#3a1c10' },
 ]
+
+const customThemes = ref(setting.customThemes)
+const editorOpen = ref(false)
+const editingTheme = ref(null)
 
 function pickTheme(value) {
   setting.setTheme(value)
   theme.value = value
+}
+
+function openCustomEditor(ct) {
+  editingTheme.value = ct ? { id: ct.id, name: ct.name, colors: { ...ct.colors } } : null
+  editorOpen.value = true
+}
+
+function refreshCustomThemes() {
+  customThemes.value = setting.customThemes
+  theme.value = setting.app_theme
+  editorOpen.value = false
+}
+
+function handleSaveCustom(data) {
+  setting.saveCustomTheme(data)
+  refreshCustomThemes()
+}
+
+function handleDeleteCustom() {
+  const current = editingTheme.value
+  if (!current) return
+  if (!confirm(`确定删除自定义主题「${current.name}」吗？`)) return
+  setting.deleteCustomTheme(current.id)
+  refreshCustomThemes()
 }
 
 // 漫画图片加载方式：direct = 原实现，blob = 先取字节再用 blob 渲染
@@ -99,26 +129,25 @@ function goAbout() {
             <span class="theme-dot" :style="{ background: t.color }"></span>
             <span>{{ t.name }}</span>
           </button>
-        </div>
-      </div>
-
-      <!-- 图片加载方式 -->
-      <div class="option">
-        <span class="option-label">图片加载方式：</span>
-        <div class="theme-list">
-          <button
-            v-for="m in loadModes"
-            :key="m.value"
-            class="theme-item"
-            :class="{ active: loadMode === m.value }"
-            @click="pickLoadMode(m.value)"
+          <div
+            v-for="ct in customThemes"
+            :key="ct.id"
+            class="theme-item theme-item-custom"
+            :class="{ active: theme === `custom:${ct.id}` }"
+            @click="pickTheme(`custom:${ct.id}`)"
           >
-            <span>{{ m.name }}</span>
+            <span
+              class="theme-dot"
+              :style="{ background: `linear-gradient(135deg, ${ct.colors.bg} 50%, ${ct.colors.accent} 50%)` }"
+            ></span>
+            <span>{{ ct.name }}</span>
+            <span class="theme-edit" title="编辑" @click.stop="openCustomEditor(ct)">✎</span>
+          </div>
+          <button class="theme-item theme-item-add" @click="openCustomEditor(null)">
+            ＋ 自定义
           </button>
         </div>
-        <p class="section-tip">
-          Blob 加载：先取图片字节再渲染，可避免解密失败与 base64 内存膨胀；切换后重新进入章节生效
-        </p>
+        <p class="section-tip">可保存多套自定义主题，点击「✎」修改配色，保存后立即应用</p>
       </div>
 
       <!-- ★ 漫画阅读（可点击，进入独立页面） -->
@@ -138,6 +167,25 @@ function goAbout() {
         >
           <polyline points="9 18 15 12 9 6" />
         </svg>
+      </div>
+
+      <!-- 图片加载方式 -->
+      <div class="option">
+        <span class="option-label">图片加载方式：</span>
+        <div class="theme-list">
+          <button
+            v-for="m in loadModes"
+            :key="m.value"
+            class="theme-item"
+            :class="{ active: loadMode === m.value }"
+            @click="pickLoadMode(m.value)"
+          >
+            <span>{{ m.name }}</span>
+          </button>
+        </div>
+        <p class="section-tip">
+          Blob 加载：先取图片字节再渲染，可避免解密失败与 base64 内存膨胀；切换后重新进入章节生效
+        </p>
       </div>
 
       <!-- ★ API 代理（可点击，进入独立页面） -->
@@ -235,4 +283,11 @@ function goAbout() {
   </div>
 
   <LogsPanel v-if="showLogs" @close="showLogs = false" />
+  <CustomThemeEditor
+    :open="editorOpen"
+    :theme="editingTheme"
+    @close="editorOpen = false"
+    @save="handleSaveCustom"
+    @delete="handleDeleteCustom"
+  />
 </template>

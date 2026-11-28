@@ -544,7 +544,7 @@
   }
   .cover img {
     border-radius: 5px;
-    box-shadow: 3px 3px 5px #ffa8c2;
+    box-shadow: 3px 3px 5px var(--theme-shadow);
   }
   .page-chapter .title {
     font-size: 20px;
