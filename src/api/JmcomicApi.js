@@ -5,6 +5,16 @@ import { crypto } from './Crypto.js' // 不变
 // 代理请求超时（毫秒）
 const PROXY_TIMEOUT = 20000
 
+// 服务器列表地址与拉取重试次数
+const SERVER_LIST_URL = 'https://rup4a04-c02.tos-cn-hongkong.bytepluses.com/newsvr-2025.txt'
+const SERVER_LIST_RETRIES = 5
+// 服务器列表按天缓存（localStorage）
+const SERVER_CACHE_KEY = 'jmviewer.apiServers'
+
+// 直连请求的外层重试：次数与等待基数
+const REQUEST_ATTEMPTS = 3
+const RETRY_DELAY = 400
+
 /** 代理地址去掉首尾空白与结尾斜杠 */
 function normalizeProxyBase(url) {
   return String(url ?? '')
@@ -37,14 +47,8 @@ class JmcomicApi {
   usingImgServerIndex = 0 // 使用中的图片服务器索引
 
   /**
-   * 构造函数，初始化API实例
-   */
-  constructor() {
-    this.init()
-  }
-
-  /**
    * 初始化方法，获取当前密钥、访问令牌和服务器列表
+   * 由 main.js 在挂载应用前显式调用一次，避免构造函数里重复发请求
    * 服务器列表失败不影响使用：代理模式不需要它，账号接口会提示无可用服务器
    */
   async init() {
@@ -53,7 +57,8 @@ class JmcomicApi {
     try {
       this.servers = await this.#getCurrentApi() // 获取当前可用的API服务器列表
     } catch (error) {
-      this.servers = []
+      // 拉取失败时退回上一次缓存，避免整个应用不可用
+      this.servers = this.#readServerCache()?.data || []
       console.warn('[JmcomicApi] 获取服务器列表失败：', error?.message || error)
     }
   }
@@ -90,39 +95,146 @@ class JmcomicApi {
 
   /**
    * 获取当前可用的API服务器列表
+   * 当天有缓存直接用；拉取失败时退回上一次缓存
+   * @param {boolean} [useCache=true] - 是否允许使用当天缓存
    * @returns {Promise<Array>} 服务器列表
    */
-  async #getCurrentApi() {
-    const resp = await this.retryFetch(
-      'https://rup4a04-c02.tos-cn-hongkong.bytepluses.com/newsvr-2025.txt',
-      1,
-    )
-    const text = await resp.text()
-    return crypto.decryptCurrentApi(text).Server
+  async #getCurrentApi(useCache = true) {
+    const cached = this.#readServerCache()
+    if (useCache && cached && cached.date === new Date().toDateString()) {
+      return cached.data
+    }
+    try {
+      const resp = await this.retryFetch(SERVER_LIST_URL, SERVER_LIST_RETRIES)
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+      const text = await resp.text()
+      const servers = this.#normalizeServers(crypto.decryptCurrentApi(text)?.Server)
+      if (servers.length === 0) throw new Error('服务器列表为空')
+      this.#writeServerCache(servers)
+      return servers
+    } catch (error) {
+      if (cached?.data?.length) {
+        console.warn('[JmcomicApi] 服务器列表刷新失败，使用缓存：', error?.message || error)
+        return cached.data
+      }
+      throw error
+    }
+  }
+
+  /** 过滤掉非字符串或空白的服务器域名 */
+  #normalizeServers(list) {
+    return Array.isArray(list)
+      ? list.filter((server) => typeof server === 'string' && server.trim())
+      : []
+  }
+
+  /** 读取本地服务器列表缓存 */
+  #readServerCache() {
+    try {
+      const raw = localStorage.getItem(SERVER_CACHE_KEY)
+      if (!raw) return null
+      const cache = JSON.parse(raw)
+      if (!cache || !Array.isArray(cache.data)) return null
+      const data = this.#normalizeServers(cache.data)
+      return data.length > 0 ? { date: cache.date, data } : null
+    } catch {
+      return null
+    }
+  }
+
+  /** 写入服务器列表缓存（超出配额时忽略） */
+  #writeServerCache(servers) {
+    try {
+      localStorage.setItem(
+        SERVER_CACHE_KEY,
+        JSON.stringify({ date: new Date().toDateString(), data: servers }),
+      )
+    } catch {}
   }
 
   /**
    * 直连：带时间戳令牌请求上游，再用本地密钥解密
+   * 网络错误、HTTP 状态异常、解析/解密失败都会重试，重试前刷新令牌与服务器列表
    * @param {Function} pathBuilder - 返回路径 + 查询串的函数
+   * @param {AbortSignal} [signal] - 外部取消信号
    * @returns {Promise<any>} 解密后的 data
    */
-  async #directData(pathBuilder) {
+  async #directData(pathBuilder, signal = null) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
     if (!this.servers || this.servers.length === 0) {
-      throw new Error('没有可用的服务器，请检查网络后重试')
+      // 之前启动时可能因网络波动没拉到列表，这里再试一次，避免必须重启应用
+      await this.init()
+      if (!this.servers || this.servers.length === 0) {
+        throw new Error('没有可用的服务器，请检查网络后重试')
+      }
     }
+
+    let lastError = null
+    for (let attempt = 1; attempt <= REQUEST_ATTEMPTS; attempt++) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+      try {
+        return await this.#directOnce(pathBuilder, 5, signal)
+      } catch (error) {
+        lastError = error
+        if (error?.name === 'AbortError' || signal?.aborted) throw error
+        if (attempt >= REQUEST_ATTEMPTS || !this.#isRetryable(error)) break
+        await this.#sleep(RETRY_DELAY * attempt)
+        if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+        await this.#refreshToken()
+      }
+    }
+    throw lastError
+  }
+
+  /** 直连单次请求：发请求、校验状态码、解析并解密 */
+  async #directOnce(pathBuilder, count = 5, signal = null) {
     const resp = await this.retryFetch(
-      (i) => `https://${this.servers[4 - i]}${pathBuilder()}`,
+      (i) => `https://${this.servers[i % this.servers.length]}${pathBuilder()}`,
       {
         headers: {
           token: this.accessToken.token,
           tokenParam: this.accessToken.tokenParam,
         },
         redirect: 'follow',
+        signal: signal || undefined,
       },
-      5,
+      count,
     )
-    const json = await resp.json()
+    if (!resp.ok) {
+      const error = new Error(`请求失败：HTTP ${resp.status} ${resp.statusText || ''}`.trim())
+      error.status = resp.status
+      throw error
+    }
+    let json
+    try {
+      json = await resp.json()
+    } catch {
+      throw new Error('响应解析失败')
+    }
+    if (!json || json.data === undefined) throw new Error('响应缺少 data 字段')
     return crypto.decryptData(this.currentKey, json.data)
+  }
+
+  /** 判断这次失败值不值得重试：无状态码（网络/解析/解密）或 5xx、鉴权/限流类 4xx */
+  #isRetryable(error) {
+    if (error?.status === undefined) return true
+    return error.status >= 500 || [401, 403, 429].includes(error.status)
+  }
+
+  /** 重试前刷新时间戳密钥、令牌与服务器列表 */
+  async #refreshToken() {
+    this.currentKey = this.#getCurrentKey()
+    this.accessToken = this.#getAccessToken(this.currentKey)
+    try {
+      this.servers = await this.#getCurrentApi(false)
+    } catch (error) {
+      console.warn('[JmcomicApi] 刷新服务器列表失败，继续使用旧列表：', error?.message || error)
+    }
+  }
+
+  /** 等待指定毫秒数 */
+  #sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms))
   }
 
   /**
@@ -132,14 +244,14 @@ class JmcomicApi {
    * @param {Object} [params] - 查询参数
    * @returns {Promise<any>} 明文 data
    */
-  async #proxyRequest(path, params = {}) {
+  async #proxyRequest(path, params = {}, signal = null) {
     let lastError = null
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        return await this.#proxyRequestOnce(path, params)
+        return await this.#proxyRequestOnce(path, params, signal)
       } catch (error) {
         lastError = error
-        if (!error.__networkError) throw error
+        if (error?.name === 'AbortError' || !error.__networkError) throw error
         if (attempt === 0) {
           await new Promise((resolve) => setTimeout(resolve, 300))
         }
@@ -149,9 +261,11 @@ class JmcomicApi {
   }
 
   /** 代理请求单次执行 */
-  async #proxyRequestOnce(path, params = {}) {
+  async #proxyRequestOnce(path, params = {}, signal = null) {
     const base = this.proxyBaseURL
     if (!base) throw new Error('未配置 API 代理地址')
+
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
 
     let url
     try {
@@ -167,6 +281,12 @@ class JmcomicApi {
 
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), PROXY_TIMEOUT)
+    // 外部取消与内部超时合并（AbortSignal.any 兼容性不足，手动转发）
+    const onAbort = () => controller.abort()
+    if (signal) {
+      if (signal.aborted) controller.abort()
+      else signal.addEventListener('abort', onAbort, { once: true })
+    }
 
     let resp
     try {
@@ -180,6 +300,8 @@ class JmcomicApi {
         signal: controller.signal,
       })
     } catch (error) {
+      // 外部主动取消：原样抛 AbortError，不进入重试
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
       const err = new Error(
         error?.name === 'AbortError'
           ? '代理请求超时'
@@ -189,12 +311,15 @@ class JmcomicApi {
       throw err
     } finally {
       clearTimeout(timer)
+      if (signal) signal.removeEventListener('abort', onAbort)
     }
 
     let body = null
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
     try {
       body = await resp.json()
     } catch {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
       throw new Error(`代理响应解析失败 (HTTP ${resp.status})`)
     }
     if (!body || body.ok !== true) {
@@ -236,8 +361,10 @@ class JmcomicApi {
       const resp = await fetch(getUrl(count - 1), init)
       return resp
     } catch (error) {
-      // 如果重试次数已用完，抛出错误
-      if (count <= 0) throw new Error(error)
+      // 取消请求不重试，原样抛出
+      if (error?.name === 'AbortError') throw error
+      // 尝试次数用完（最后一次 count 为 1），保留原始错误
+      if (count <= 1) throw error
       // 否则递归调用retryFetch，减少重试次数
       return this.retryFetch(getUrl, init, count - 1)
     }
@@ -248,25 +375,30 @@ class JmcomicApi {
    * @param {string} searchQuery - 搜索关键词
    * @param {number} page - 页码
    * @param {string} mode - 排序模式
+   * @param {AbortSignal} [signal] - 外部取消信号
    * @returns {Promise<Object>} 搜索结果数据
    */
-  async getSearchResults(searchQuery, page, mode) {
+  async getSearchResults(searchQuery, page, mode, signal = null) {
     if (this.proxyEnabled) {
-      return this.#proxyRequest('/search', { search_query: searchQuery, o: mode, page })
+      return this.#proxyRequest('/search', { search_query: searchQuery, o: mode, page }, signal)
     }
-    return this.#directData(() => `/search?search_query=${searchQuery}&o=${mode}&page=${page}`)
+    return this.#directData(
+      () => `/search?search_query=${searchQuery}&o=${mode}&page=${page}`,
+      signal,
+    )
   }
 
   /**
    * 获取最新内容
    * @param {number} page - 页码
+   * @param {AbortSignal} [signal] - 外部取消信号
    * @returns {Promise<Object>} 最新内容数据
    */
-  async getLatestContent(page) {
+  async getLatestContent(page, signal = null) {
     if (this.proxyEnabled) {
-      return this.#proxyRequest('/latest', { page })
+      return this.#proxyRequest('/latest', { page }, signal)
     }
-    return this.#directData(() => `/latest?page=${page}`)
+    return this.#directData(() => `/latest?page=${page}`, signal)
   }
 
   /**
@@ -275,26 +407,30 @@ class JmcomicApi {
    */
   async getPromotionContent() {
     // 尝试从本地存储中获取缓存的推广数据
-    let cache = localStorage.getItem('promoteCache')
-    if (cache) {
-      cache = JSON.parse(cache)
-      // 如果缓存日期是今天，则直接返回缓存数据
-      if (cache.date === new Date().toDateString()) {
-        return cache.data
-      }
+    let cache = null
+    try {
+      const raw = localStorage.getItem('promoteCache')
+      if (raw) cache = JSON.parse(raw)
+    } catch {
+      cache = null
+    }
+    // 如果缓存日期是今天，则直接返回缓存数据
+    if (cache && cache.date === new Date().toDateString()) {
+      return cache.data
     }
     const data = this.proxyEnabled
       ? await this.#proxyRequest('/promote', { page: 1 })
       : await this.#directData(() => `/promote?page=1`)
-    // 将数据保存到本地存储中，以日期为标识进行缓存
-    localStorage.setItem(
-      'promoteCache',
-      JSON.stringify({
-        date: new Date().toDateString(),
-        data,
-      }),
-    )
-    console.log(data)
+    // 将数据保存到本地存储中，以日期为标识进行缓存（超出配额时忽略）
+    try {
+      localStorage.setItem(
+        'promoteCache',
+        JSON.stringify({
+          date: new Date().toDateString(),
+          data,
+        }),
+      )
+    } catch {}
 
     return data
   }
@@ -302,25 +438,27 @@ class JmcomicApi {
   /**
    * 获取漫画专辑信息
    * @param {string|number} comicId - 漫画ID
+   * @param {AbortSignal} [signal] - 外部取消信号
    * @returns {Promise<Object>} 漫画专辑数据
    */
-  async getComicAlbum(comicId) {
+  async getComicAlbum(comicId, signal = null) {
     if (this.proxyEnabled) {
-      return this.#proxyRequest('/album', { id: comicId })
+      return this.#proxyRequest('/album', { id: comicId }, signal)
     }
-    return this.#directData(() => `/album?id=${comicId}`)
+    return this.#directData(() => `/album?id=${comicId}`, signal)
   }
 
   /**
    * 获取漫画章节信息
    * @param {string|number} comicId - 漫画ID
+   * @param {AbortSignal} [signal] - 外部取消信号
    * @returns {Promise<Object>} 漫画章节数据
    */
-  async getComicChapter(comicId) {
+  async getComicChapter(comicId, signal = null) {
     if (this.proxyEnabled) {
-      return this.#proxyRequest('/chapter', { id: comicId })
+      return this.#proxyRequest('/chapter', { id: comicId }, signal)
     }
-    return this.#directData(() => `/chapter?id=${comicId}`)
+    return this.#directData(() => `/chapter?id=${comicId}`, signal)
   }
 
   /**
@@ -358,13 +496,30 @@ class JmcomicApi {
    * @param {string} category - 分类ID
    * @param {number} page - 页码
    * @param {string} order - 排序方式
+   * @param {AbortSignal} [signal] - 外部取消信号
    * @returns {Promise<Object>} 分类筛选结果
    */
-  async getCategoriesFilter(category, page, order) {
+  async getCategoriesFilter(category, page, order, signal = null) {
     if (this.proxyEnabled) {
-      return this.#proxyRequest('/categories/filter', { page, c: category, o: order })
+      return this.#proxyRequest('/categories/filter', { page, c: category, o: order }, signal)
     }
-    return this.#directData(() => `/categories/filter?page=${page}&c=${category}&o=${order}`)
+    return this.#directData(
+      () => `/categories/filter?page=${page}&c=${category}&o=${order}`,
+      signal,
+    )
+  }
+
+  /** 当前设置选中的图源索引（越界时回落到 0） */
+  #baseServerIndex() {
+    const index = Number(setting.using_imgserver_index)
+    if (!Number.isFinite(index) || index < 0) return 0
+    return index % this.imgServers.length
+  }
+
+  /** 本次请求使用的图源索引：在选中图源基础上按重试次数顺延 */
+  #imageServerIndex(retryCount = 0) {
+    const offset = Math.max(0, Number(retryCount) || 0)
+    return (this.#baseServerIndex() + offset) % this.imgServers.length
   }
 
   /**
@@ -374,34 +529,38 @@ class JmcomicApi {
    */
   getUserPhotoURL(path) {
     if (this.proxyEnabled) {
-      return this.#proxyMediaURL(`/media/users/${path}`, setting.using_imgserver_index)
+      return this.#proxyMediaURL(`/media/users/${path}`, this.#baseServerIndex())
     }
-    return `https://${this.imgServers[setting.using_imgserver_index]}/media/users/${path}`
+    return `https://${this.imgServers[this.#baseServerIndex()]}/media/users/${path}`
   }
 
   /**
    * 获取漫画封面图片URL
    * @param {string|number} id - 漫画ID
+   * @param {number} [retryCount=0] - 已重试次数，用于切换图源
    * @returns {string} 完整的封面图片URL
    */
-  getCoverImageURL(id) {
+  getCoverImageURL(id, retryCount = 0) {
+    const serverIndex = this.#imageServerIndex(retryCount)
     if (this.proxyEnabled) {
-      return this.#proxyMediaURL(`/media/albums/${id}_3x4.jpg`, Number(id) % 5)
+      return this.#proxyMediaURL(`/media/albums/${id}_3x4.jpg`, serverIndex)
     }
-    return `https://${this.imgServers[id % 5]}/media/albums/${id}_3x4.jpg`
+    return `https://${this.imgServers[serverIndex]}/media/albums/${id}_3x4.jpg`
   }
 
   /**
    * 获取漫画章节图片URL
    * @param {string|number} id - 章节ID
    * @param {string} pathName - 图片路径名
+   * @param {number} [retryCount=0] - 已重试次数，用于切换图源
    * @returns {string} 完整的章节图片URL
    */
-  getChapterImageURL(id, pathName) {
+  getChapterImageURL(id, pathName, retryCount = 0) {
+    const serverIndex = this.#imageServerIndex(retryCount)
     if (this.proxyEnabled) {
-      return this.#proxyMediaURL(`/media/photos/${id}/${pathName}`, setting.using_imgserver_index)
+      return this.#proxyMediaURL(`/media/photos/${id}/${pathName}`, serverIndex)
     }
-    return `https://${this.imgServers[setting.using_imgserver_index]}/media/photos/${id}/${pathName}`
+    return `https://${this.imgServers[serverIndex]}/media/photos/${id}/${pathName}`
   }
 }
 

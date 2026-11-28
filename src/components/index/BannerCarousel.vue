@@ -45,28 +45,28 @@ onMounted(() => {
       >
         <!-- 左侧大图 1 -->
         <div class="l-comic">
-          <a class="cover" :data-src="coverUrl(item.large[0].id)" :href="`/chapter/${item.large[0].id}`">
+          <a class="cover" :data-id="item.large[0].id" :data-src="coverUrl(item.large[0].id)" :href="`/chapter/${item.large[0].id}`">
             <img alt="cover" />
           </a>
         </div>
         <!-- 2 张小图 -->
         <div class="s-comic-cr">
           <div class="s-comic" v-for="(sid, si) in item.small.slice(0, 2)" :key="`s1-${si}`">
-            <a class="cover" :data-src="coverUrl(sid)" :href="`/chapter/${sid}`">
+            <a class="cover" :data-id="sid" :data-src="coverUrl(sid)" :href="`/chapter/${sid}`">
               <img alt="cover" />
             </a>
           </div>
         </div>
         <!-- 中间大图 2 -->
         <div class="l-comic">
-          <a class="cover" :data-src="coverUrl(item.large[1].id)" :href="`/chapter/${item.large[1].id}`">
+          <a class="cover" :data-id="item.large[1].id" :data-src="coverUrl(item.large[1].id)" :href="`/chapter/${item.large[1].id}`">
             <img alt="cover" />
           </a>
         </div>
         <!-- 4 张小图 -->
         <div class="s-comic-cr w2">
           <div class="s-comic" v-for="(sid, si) in item.small.slice(2, 6)" :key="`s2-${si}`">
-            <a class="cover" :data-src="coverUrl(sid)" :href="`/chapter/${sid}`">
+            <a class="cover" :data-id="sid" :data-src="coverUrl(sid)" :href="`/chapter/${sid}`">
               <img alt="cover" />
             </a>
           </div>

@@ -32,7 +32,7 @@ onMounted(() => {
     <div class="sec-comics" ref="secRef">
       <div class="sc-inner">
         <div class="comic-item" v-for="(c, i) in section.content" :key="i">
-          <a class="cover" :data-src="coverUrl(c.id)" :href="`/chapter/${c.id}`">
+          <a class="cover" :data-id="c.id" :data-src="coverUrl(c.id)" :href="`/chapter/${c.id}`">
             <img alt="封面" />
             <div class="tags"></div>
           </a>

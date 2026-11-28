@@ -11,6 +11,10 @@ const RETRY_DELAY_MS = 2000
 const NOTIFY_THROTTLE_MS = 200
 const SAVE_THROTTLE_MS = 2000
 
+// 单张图片的请求超时与换源重试次数
+const IMAGE_TIMEOUT_MS = 20000
+const IMAGE_ATTEMPTS = 3
+
 const SIGNAL_CANCEL = '__CANCEL__'
 const SIGNAL_PAUSE = '__PAUSE__'
 
@@ -57,6 +61,8 @@ class DownloadManager {
     this._notifyTimer = null
     this._notifyPending = false
     this._saveTimer = null
+    // 各任务在途图片请求的取消控制器
+    this.imageAborts = new Map()
   }
 
   async init() {
@@ -552,6 +558,66 @@ class DownloadManager {
     }
   }
 
+  /** 中断任务在途的图片请求（暂停/取消/删除时调用） */
+  _abortImage(taskId) {
+    const controller = this.imageAborts.get(taskId)
+    if (controller) {
+      controller.abort()
+      this.imageAborts.delete(taskId)
+    }
+  }
+
+  /**
+   * 下载单张图片：20s 超时，失败按图源顺延重试
+   * 暂停/取消会立即中断在途请求
+   */
+  async _fetchChapterImage(task, chapterId, originalName) {
+    let lastError = null
+
+    for (let attempt = 0; attempt < IMAGE_ATTEMPTS; attempt++) {
+      if (task.status === DownloadStatus.CANCELLED) throw new Error(SIGNAL_CANCEL)
+      if (task.status === DownloadStatus.PAUSED) throw new Error(SIGNAL_PAUSE)
+
+      const controller = new AbortController()
+      this.imageAborts.set(task.id, controller)
+      const timeoutId = setTimeout(() => controller.abort(), IMAGE_TIMEOUT_MS)
+
+      try {
+        const res = await fetch(jmApi.getChapterImageURL(chapterId, originalName, attempt), {
+          signal: controller.signal,
+        })
+        if (!res.ok) {
+          const error = new Error(`HTTP ${res.status}`)
+          error.status = res.status
+          throw error
+        }
+        const buffer = await res.arrayBuffer()
+        if (!buffer || buffer.byteLength === 0) throw new Error('响应为空')
+        // 重试成功后恢复章节进度提示
+        task.message = `第 ${task.currentChapterIndex}/${task.totalChapters} 章 · ${task.currentChapterName}`
+        return buffer
+      } catch (error) {
+        lastError = error
+        // 暂停/取消优先于网络错误
+        if (task.status === DownloadStatus.CANCELLED) throw new Error(SIGNAL_CANCEL)
+        if (task.status === DownloadStatus.PAUSED) throw new Error(SIGNAL_PAUSE)
+        // 网络错误/超时/5xx/403 换源重试，404 等直接失败
+        const retryable =
+          error?.status === undefined || error.status >= 500 || error.status === 403
+        if (!retryable || attempt >= IMAGE_ATTEMPTS - 1) break
+        task.message = `第 ${task.currentChapterIndex}/${task.totalChapters} 章 · 图片重试 ${attempt + 1}/${IMAGE_ATTEMPTS}`
+        this._notify()
+      } finally {
+        clearTimeout(timeoutId)
+        if (this.imageAborts.get(task.id) === controller) {
+          this.imageAborts.delete(task.id)
+        }
+      }
+    }
+
+    throw lastError || new Error('图片下载失败')
+  }
+
   /**
    * 下载单个章节的所有图片
    * ★★★ 关键：解密必须用 chapterId，不是 albumId ★★★
@@ -602,11 +668,7 @@ class DownloadManager {
       }
 
       try {
-        const res = await fetch(imageUrl)
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-
-        const buffer = await res.arrayBuffer()
-        if (!buffer || buffer.byteLength === 0) throw new Error('响应为空')
+        const buffer = await this._fetchChapterImage(task, chapterId, originalName)
 
         // ★ 原图先落盘到 Tmp（临时中间产物）：解密结果写盘成功后立即删除，
         //   中断/失败时残留，交由 clearTmp() 清理
@@ -692,6 +754,7 @@ class DownloadManager {
     const task = this.tasks.find((t) => t.id === taskId)
     if (!task) return
     if (task.status === DownloadStatus.DOWNLOADING || task.status === DownloadStatus.PACKAGING) {
+      this._abortImage(taskId)
       task.status = DownloadStatus.PAUSED
       task.message = '已暂停'
       this.running.delete(taskId)
@@ -721,6 +784,7 @@ class DownloadManager {
   async cancel(taskId) {
     const task = this.tasks.find((t) => t.id === taskId)
     if (!task) return
+    this._abortImage(taskId)
     task.status = DownloadStatus.CANCELLED
     task.message = '已取消'
     this.running.delete(taskId)
@@ -740,6 +804,7 @@ class DownloadManager {
     const idx = this.tasks.findIndex((t) => t.id === taskId)
     if (idx === -1) return
     const task = this.tasks[idx]
+    this._abortImage(taskId)
 
     const failed = []
     const native = Capacitor.isNativePlatform()

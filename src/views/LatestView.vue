@@ -8,19 +8,21 @@ import '@/styles/latest.css'
 const comics = ref([])
 const loading = ref(true)        // 首次加载
 const loadingMore = ref(false)   // 翻页加载
+const loadError = ref(null)
 
 let scrollContainer = null
 
-async function loadContent(page) {
+async function loadContent(page, signal = null) {
   // ★ 区分首次加载和翻页加载，避免翻页时大 loading 闪烁
   if (comics.value.length === 0) {
     loading.value = true
   } else {
     loadingMore.value = true
   }
+  loadError.value = null
 
   try {
-    const list = await jmApi.getLatestContent(page)
+    const list = await jmApi.getLatestContent(page, signal)
     if (Array.isArray(list)) {
       comics.value = comics.value.concat(list)
     } else if (list && Array.isArray(list.content)) {
@@ -30,21 +32,28 @@ async function loadContent(page) {
       }
     }
   } catch (e) {
+    // 取消的请求不算失败
+    if (e?.name === 'AbortError') throw e
+    loadError.value = e
     console.error('加载最新内容失败:', e)
+    throw e
   } finally {
     loading.value = false
     loadingMore.value = false
   }
 }
 
+function retryLoad() {
+  scrollContainer?.retry()
+}
+
 onMounted(() => {
   scrollContainer = new InfinityScrollContainer({
     threshold: 100,
     coolingTime: 500,
-    loadContent: (page) => loadContent(page),
+    loadContent: (page, signal) => loadContent(page, signal),
   })
-  scrollContainer.pageIndex = 1
-  loadContent(1)
+  scrollContainer.loadFirst()
   scrollContainer.init()
 })
 
@@ -66,8 +75,14 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- 列表 -->
-      <div v-else class="comics-cr">
+      <div v-else-if="comics.length > 0" class="comics-cr">
         <ComicCard v-for="c in comics" :key="c.id" :comic="c" />
+      </div>
+
+      <!-- 加载失败：提供重试入口 -->
+      <div v-if="loadError" class="comics-error">
+        <p>{{ loadError.message || '加载失败，请检查网络' }}</p>
+        <button @click="retryLoad">重试</button>
       </div>
 
       <!-- 翻页加载：底部 loading -->
@@ -86,5 +101,19 @@ onBeforeUnmount(() => {
 }
 .comics-loading.more {
   min-height: 100px;
+}
+.comics-error {
+  padding: 24px 16px;
+  text-align: center;
+  color: #aaa;
+}
+.comics-error button {
+  margin-top: 12px;
+  padding: 6px 20px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 </style>

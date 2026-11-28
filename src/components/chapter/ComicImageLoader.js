@@ -8,6 +8,8 @@ import { setting } from '@/components/general/Setting.js'
 const IMG_STYLE =
   'display:block;width:100%;height:auto;max-width:100%;padding:0;margin:0;border:none;vertical-align:bottom;filter:none;'
 const LOAD_TIMEOUT = 30000
+// 单张图片失败时最多换几次图源
+const MAX_IMAGE_RETRIES = 5
 
 export class ComicImageLoader {
   intersectionObserver
@@ -19,6 +21,8 @@ export class ComicImageLoader {
   loadingMap = new Map()
   visibleIndices = new Set()
   objectUrls = new Set()
+  // 队列已满时暂存的容器，腾出空位后按顺序补上
+  pendingContainers = new Set()
 
   constructor(id) {
     this.id = id
@@ -31,10 +35,14 @@ export class ComicImageLoader {
         for (let entry of entries) {
           if (entry.isIntersecting) {
             const container = entry.target
-            if (!this.loadingMap.has(container) && this.queue.hasEmptySeat()) {
+            if (this.loadingMap.has(container) || this.pendingContainers.has(container)) continue
+            if (this.queue.hasEmptySeat()) {
               this.loadingMap.set(container, 'pending')
               this.queue.add(container)
               this.#loadImage(container)
+            } else {
+              // 先记下来，等队列腾出位置再加载，避免图片永远空白
+              this.pendingContainers.add(container)
             }
           }
         }
@@ -139,13 +147,15 @@ export class ComicImageLoader {
 
   /* ---------------- 原加载方式：Image 直链 + toDataURL ---------------- */
 
-  #loadDirect(container, path) {
+  #loadDirect(container, path, retry = 0) {
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.decoding = 'async'
 
     const timeoutId = setTimeout(() => {
       if (!img.complete) {
+        img.onload = null
+        img.onerror = null
         img.src = ''
         this.#handleLoadError(container, '加载超时')
       }
@@ -158,10 +168,15 @@ export class ComicImageLoader {
 
     img.onerror = () => {
       clearTimeout(timeoutId)
-      this.#handleLoadError(container, '网络错误')
+      // 失败时换下一个图源重试，全部失败再展示错误块
+      if (retry < MAX_IMAGE_RETRIES) {
+        this.#loadDirect(container, path, retry + 1)
+        return
+      }
+      this.#handleLoadError(container, `网络错误（已尝试 ${MAX_IMAGE_RETRIES + 1} 个图源）`)
     }
 
-    img.src = jmApi.getChapterImageURL(this.id, path)
+    img.src = jmApi.getChapterImageURL(this.id, path, retry)
   }
 
   #handleDirectSuccess(container, img, path) {
@@ -212,7 +227,7 @@ export class ComicImageLoader {
 
   /* ---------------- Blob 加载：fetch 取字节后同源渲染 ---------------- */
 
-  async #loadAsBlob(container, path) {
+  async #loadAsBlob(container, path, retry = 0) {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), LOAD_TIMEOUT)
 
@@ -220,7 +235,7 @@ export class ComicImageLoader {
     let sourceUrl = null
 
     try {
-      const response = await fetch(jmApi.getChapterImageURL(this.id, path), {
+      const response = await fetch(jmApi.getChapterImageURL(this.id, path, retry), {
         signal: controller.signal,
       })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -267,6 +282,11 @@ export class ComicImageLoader {
         }
         this.#finalizeLoad(container)
       } else {
+        // 取图失败（网络/HTTP/CORS）时换下一个图源重试
+        if (error?.name !== 'AbortError' && retry < MAX_IMAGE_RETRIES) {
+          clearTimeout(timeoutId)
+          return this.#loadAsBlob(container, path, retry + 1)
+        }
         const message = error?.name === 'AbortError' ? '加载超时' : error?.message || '加载失败'
         this.#handleLoadError(container, message)
       }
@@ -337,6 +357,20 @@ export class ComicImageLoader {
     this.onLoadedImage(this.loadedCount)
 
     this.intersectionObserver.unobserve(container)
+    this.#drainPending()
+  }
+
+  /** 队列腾出空位后，按顺序加载之前因满载被推迟的容器 */
+  #drainPending() {
+    while (this.queue.hasEmptySeat() && this.pendingContainers.size > 0) {
+      const container = this.pendingContainers.values().next().value
+      this.pendingContainers.delete(container)
+      if (!container?.isConnected) continue
+      if (this.loadingMap.has(container)) continue
+      this.loadingMap.set(container, 'pending')
+      this.queue.add(container)
+      this.#loadImage(container)
+    }
   }
 
   // ★ Vue 迁移新增：卸载时清理所有观察器和队列
@@ -345,6 +379,7 @@ export class ComicImageLoader {
     this.progressObserver.disconnect()
     this.loadingMap.clear()
     this.queue.clear()
+    this.pendingContainers.clear()
     this.visibleIndices.clear()
 
     // ★ 释放解密图片的 blob URL，避免内存泄漏

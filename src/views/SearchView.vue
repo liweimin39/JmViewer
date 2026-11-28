@@ -20,20 +20,23 @@ const modes = [
 const currentModeIndex = ref(0)
 const comics = ref([])
 const loading = ref(false)
+const loadError = ref(null)
 
 let scrollContainer = null
 
-async function loadContent(page) {
+async function loadContent(page, signal = null) {
   loading.value = true
+  loadError.value = null
   try {
     // 原代码特殊逻辑：如果搜索词是大于 10 的整数，先当漫画 ID 查一次
     if (page === 1 && Number.isInteger(+searchQuery.value) && +searchQuery.value > 10) {
       try {
-        const album = await jmApi.getComicAlbum(searchQuery.value)
+        const album = await jmApi.getComicAlbum(searchQuery.value, signal)
         if (album && album.name) {
           comics.value = comics.value.concat([album])
         }
       } catch (err) {
+        if (err?.name === 'AbortError') throw err
         console.error('通过 ID 获取漫画失败:', err)
       }
     }
@@ -41,7 +44,8 @@ async function loadContent(page) {
     const list = await jmApi.getSearchResults(
       searchQuery.value,
       page,
-      modes[currentModeIndex.value].value
+      modes[currentModeIndex.value].value,
+      signal,
     )
     if (list && Array.isArray(list.content)) {
       comics.value = comics.value.concat(list.content)
@@ -49,6 +53,11 @@ async function loadContent(page) {
         scrollContainer.maxPageIndex = Math.ceil(list.total / 80)
       }
     }
+  } catch (e) {
+    if (e?.name === 'AbortError') throw e
+    loadError.value = e
+    console.error('搜索失败:', e)
+    throw e
   } finally {
     loading.value = false
   }
@@ -61,16 +70,16 @@ function initPage() {
   }
   comics.value = []
   loading.value = false
+  loadError.value = null
 
   if (!searchQuery.value) return
 
   scrollContainer = new InfinityScrollContainer({
     threshold: 100,
     coolingTime: 500,
-    loadContent: (page) => loadContent(page),
+    loadContent: (page, signal) => loadContent(page, signal),
   })
-  scrollContainer.pageIndex = 1
-  loadContent(1)
+  scrollContainer.loadFirst()
   scrollContainer.init()
 }
 
@@ -78,9 +87,13 @@ function initPage() {
 function research() {
   if (!scrollContainer) return
   comics.value = []
-  scrollContainer.pageIndex = 1
+  loadError.value = null
   scrollContainer.maxPageIndex = 10000
-  loadContent(1)
+  scrollContainer.loadFirst()
+}
+
+function retryLoad() {
+  scrollContainer?.retry()
 }
 
 function nextMode() {
@@ -120,6 +133,27 @@ watch(searchQuery, () => {
         <ComicCard v-for="c in comics" :key="c.id" :comic="c" />
       </div>
       <div v-if="loading && comics.length === 0" class="loading-icon"></div>
+      <div v-if="loadError" class="comics-error">
+        <p>{{ loadError.message || '搜索失败，请检查网络' }}</p>
+        <button @click="retryLoad">重试</button>
+      </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.comics-error {
+  padding: 24px 16px;
+  text-align: center;
+  color: #aaa;
+}
+.comics-error button {
+  margin-top: 12px;
+  padding: 6px 20px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+</style>

@@ -9,6 +9,7 @@ const loading = ref(true)
 const loadingMore = ref(false)
 const categories = ref([])
 const comics = ref([])
+const loadError = ref(null)
 
 const currentFirstIndex = ref(-1)
 const currentSubSlugMap = ref({})
@@ -34,18 +35,19 @@ function buildCategoryParam() {
   return `${parentSlug}_${subSlug}`
 }
 
-async function loadContent(page, gen = requestGen) {
+async function loadContent(page, gen = requestGen, signal = null) {
   if (comics.value.length === 0) {
     loading.value = true
   } else {
     loadingMore.value = true
   }
+  loadError.value = null
 
   const c = buildCategoryParam()
   const o = sortModes.find((m) => m.key === currentSortMode.value)?.value ?? 'mv'
 
   try {
-    const list = await jmApi.getCategoriesFilter(c, page, o)
+    const list = await jmApi.getCategoriesFilter(c, page, o, signal)
     if (gen !== requestGen) return   // ★ 过期请求丢弃
     if (list && Array.isArray(list.content)) {
       comics.value = comics.value.concat(list.content)
@@ -54,7 +56,11 @@ async function loadContent(page, gen = requestGen) {
       }
     }
   } catch (e) {
+    if (e?.name === 'AbortError') throw e
+    if (gen !== requestGen) return
+    loadError.value = e
     console.error('加载分类内容失败:', e)
+    throw e
   } finally {
     if (gen === requestGen) {
       loading.value = false
@@ -66,13 +72,16 @@ async function loadContent(page, gen = requestGen) {
 function research() {
   if (!scrollContainer) return
   requestGen++                       // ★ 让之前飞出去的请求作废
-  const gen = requestGen
   comics.value = []
+  loadError.value = null
   loadingMore.value = false
   loading.value = true
-  scrollContainer.pageIndex = 1
   scrollContainer.maxPageIndex = 10000
-  loadContent(1, gen)
+  scrollContainer.loadFirst()
+}
+
+function retryLoad() {
+  scrollContainer?.retry()
 }
 
 function selectFirst(index) {
@@ -109,10 +118,9 @@ onMounted(async () => {
     scrollContainer = new InfinityScrollContainer({
       threshold: 100,
       coolingTime: 500,
-      loadContent: (page) => loadContent(page),
+      loadContent: (page, signal) => loadContent(page, requestGen, signal),
     })
-    scrollContainer.pageIndex = 1
-    loadContent(1)
+    scrollContainer.loadFirst()
     scrollContainer.init()
   } catch (e) {
     console.error('分类初始化失败:', e)
@@ -178,8 +186,14 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 列表 -->
-    <div v-else class="comics-cr">
+    <div v-else-if="comics.length > 0" class="comics-cr">
       <ComicCard v-for="c in comics" :key="c.id" :comic="c" />
+    </div>
+
+    <!-- 加载失败：提供重试入口 -->
+    <div v-if="loadError" class="comics-error">
+      <p>{{ loadError.message || '加载失败，请检查网络' }}</p>
+      <button @click="retryLoad">重试</button>
     </div>
 
     <!-- 翻页加载：底部 loading -->
@@ -196,5 +210,19 @@ onBeforeUnmount(() => {
 }
 .comics-loading.more {
   min-height: 100px;
+}
+.comics-error {
+  padding: 24px 16px;
+  text-align: center;
+  color: #aaa;
+}
+.comics-error button {
+  margin-top: 12px;
+  padding: 6px 20px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 </style>
