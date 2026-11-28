@@ -250,6 +250,10 @@
   height: auto;
   margin-top: 10px;
 }
+.comment-inner.is-expanded {
+  height: 70vh;
+  overflow-y: auto;
+}
 .comment-lock {
   position: absolute;
   left: calc(50% - 125px);
@@ -261,6 +265,15 @@
   text-align: center;
   line-height: 40px;
   background: radial-gradient(circle at center, var(--theme-warning-bg) 0%, transparent 100%);
+  cursor: pointer;
+  user-select: none;
+}
+.comment-loading,
+.comment-empty {
+  padding: 12px 0;
+  color: var(--theme-text-option);
+  font-size: 14px;
+  text-align: center;
 }
 .cr-head {
   position: relative;
