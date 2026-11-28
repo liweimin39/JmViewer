@@ -5,6 +5,8 @@ const LOG_FILE = 'app.log'
 const MAX_MEMORY_LOGS = 500
 const MAX_FILE_SIZE = 2 * 1024 * 1024 // 2MB
 const SAVE_DEBOUNCE_MS = 3000
+// 落盘失败后的最大退避间隔
+const MAX_SAVE_BACKOFF_MS = 60 * 1000
 // 单条日志最大长度，避免超长对象/堆栈把日志文件撑爆
 const MAX_MESSAGE_LENGTH = 4 * 1024
 // 对象序列化限制：层级 / 字符串 / 数组项 / 字段数
@@ -24,6 +26,10 @@ class Logger {
     this._initialized = false
     this._originalConsole = null
     this._saving = false
+    // 落盘失败退避：连续失败次数 / 下次允许重试的时间戳
+    this._saveFailCount = 0
+    this._saveBlockedUntil = 0
+    this._saveRetryTimer = null
   }
 
   // ==================== 路径 ====================
@@ -107,6 +113,9 @@ class Logger {
   async clear() {
     this.logs = []
     this._lastSavedIndex = 0
+    this._saveFailCount = 0
+    this._saveBlockedUntil = 0
+    clearTimeout(this._saveRetryTimer)
 
     if (!Capacitor.isNativePlatform()) return
 
@@ -394,6 +403,7 @@ class Logger {
   async _flushSave() {
     if (!Capacitor.isNativePlatform()) return
     if (this._saving) return
+    if (Date.now() < this._saveBlockedUntil) return
     if (this._lastSavedIndex >= this.logs.length) return
 
     this._saving = true
@@ -455,8 +465,23 @@ class Logger {
       }
 
       this._lastSavedIndex = this.logs.length
+      // 写入成功，清空退避状态
+      this._saveFailCount = 0
+      this._saveBlockedUntil = 0
     } catch (e) {
-      this._originalConsole?.warn('[Logger] 保存失败:', e)
+      // 指数退避：3s → 6s → 12s ... 最长 60s，避免存储异常时反复写盘
+      this._saveFailCount++
+      const delay = Math.min(
+        SAVE_DEBOUNCE_MS * 2 ** (this._saveFailCount - 1),
+        MAX_SAVE_BACKOFF_MS,
+      )
+      this._saveBlockedUntil = Date.now() + delay
+      clearTimeout(this._saveRetryTimer)
+      this._saveRetryTimer = setTimeout(() => this._flushSave(), delay)
+      this._originalConsole?.warn(
+        `[Logger] 保存失败（第 ${this._saveFailCount} 次），${Math.round(delay / 1000)}s 后重试:`,
+        e,
+      )
     } finally {
       this._saving = false
     }

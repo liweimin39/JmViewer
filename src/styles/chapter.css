@@ -903,40 +903,6 @@
   background-color: rgba(0, 0, 0, 0.3);
 }
 
-/* ============ 旧 WebView（不支持 flex gap）回退，见 main.js 探测 ============ */
-.no-flex-gap .head-actions > * + * {
-  margin-left: 12px;
-}
-.no-flex-gap .comment-item > * + * {
-  margin-left: 10px;
-}
-.no-flex-gap .cl-item > * + * {
-  margin-left: 8px;
-}
-.no-flex-gap .action-buttons > * {
-  margin: 0 12px 0 0;
-}
-.no-flex-gap .action-btn > * + *,
-.no-flex-gap .download-btn > * + * {
-  margin-left: 6px;
-}
-@media screen and (max-width: 680px) {
-  .no-flex-gap .head-actions > * + * {
-    margin-left: 8px;
-  }
-  .no-flex-gap .action-btn > * + *,
-  .no-flex-gap .download-btn > * + * {
-    margin-left: 4px;
-  }
-}
-@media screen and (max-width: 500px) {
-  .no-flex-gap .head-main > * + * {
-    margin-left: 12px;
-  }
-  .no-flex-gap .head-actions > * + * {
-    margin-left: 8px;
-  }
-}
 
 .comic-img-cr.fullscreen-reader {
   position: fixed;

@@ -13,30 +13,6 @@ import router from './router'
 import { setting } from '@/components/general/Setting.js'
 import { jmApi } from '@/api/JmcomicApi.js'
 
-/**
- * Android 9 WebView（Chrome 66~70）支持 grid 的 gap，但不支持 flex 的 gap，
- * 且 @supports (gap) 无法区分两者。这里做一次性布局探测，命中旧内核时挂 .no-flex-gap，
- * 由各样式表末尾的回退规则补间距。
- */
-function markFlexGapSupport() {
-  try {
-    const box = document.createElement('div')
-    box.style.cssText =
-      'position:absolute;left:-9999px;top:0;width:1px;display:flex;flex-direction:column;gap:1px'
-    const child = document.createElement('div')
-    child.style.cssText = 'width:1px;height:0'
-    box.appendChild(child)
-    document.documentElement.appendChild(box)
-    const supported = box.getBoundingClientRect().height >= 1
-    box.remove()
-    if (!supported) document.documentElement.classList.add('no-flex-gap')
-  } catch {
-    document.documentElement.classList.add('no-flex-gap')
-  }
-}
-
-markFlexGapSupport()
-
 async function bootstrap() {
   setting.init()
   try {
