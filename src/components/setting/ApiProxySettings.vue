@@ -367,4 +367,9 @@ function handleClear() {
 .proxy-test-result.error {
   color: var(--theme-danger);
 }
+
+/* 旧 WebView（不支持 flex gap）回退，见 main.js 探测 */
+.no-flex-gap .proxy-key-row > * + * {
+  margin-left: 8px;
+}
 </style>

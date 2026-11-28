@@ -353,3 +353,11 @@
         height: 250px;
     }
 }
+
+/* ============ 旧 WebView（不支持 flex gap）回退，见 main.js 探测 ============ */
+.no-flex-gap .sc-inner > * + * {
+    margin-left: 10px;
+}
+.no-flex-gap .tags > * {
+    margin: 0 10px 10px 0;
+}

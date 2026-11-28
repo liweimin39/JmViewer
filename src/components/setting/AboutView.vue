@@ -134,4 +134,9 @@ function goBack() {
   font-size: 15px;
   color: var(--theme-text-option);
 }
+
+/* 旧 WebView（不支持 flex gap）回退，见 main.js 探测 */
+.no-flex-gap .about-head > * + * {
+  margin-left: 16px;
+}
 </style>

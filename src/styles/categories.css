@@ -179,3 +179,30 @@
     padding: 20px 2%;
   }
 }
+
+/* ============ 旧 WebView（不支持 flex gap）回退，见 main.js 探测 ============ */
+.no-flex-gap .tags-container-1 > *,
+.no-flex-gap .tags-container-2 > *,
+.no-flex-gap .sort > *,
+.no-flex-gap .tags > * {
+  margin: 0 10px 10px 0;
+}
+.no-flex-gap .comics-cr {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 210px);
+  justify-content: space-around;
+  grid-gap: 10px;
+}
+.no-flex-gap .comics-cr > .comic-item {
+  width: auto;
+}
+@media screen and (max-width: 722px) {
+  .no-flex-gap .comics-cr {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media screen and (max-width: 460px) {
+  .no-flex-gap .comics-cr {
+    grid-gap: 5px;
+  }
+}

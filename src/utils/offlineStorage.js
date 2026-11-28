@@ -119,6 +119,31 @@ async function writeText(path, text) {
   await writeFileInternal(path, text, mainDirectory(), Encoding.UTF8)
 }
 
+/**
+ * 原子写文本：先写 .tmp，成功后把旧文件备份为 .bak，再重命名覆盖。
+ * 写入中途被杀进程时最多丢本次内容，原文件仍可从 .bak 恢复。
+ */
+async function writeTextAtomic(path, text) {
+  const dir = mainDirectory()
+  const tmpPath = `${path}.tmp`
+  const bakPath = `${path}.bak`
+
+  await writeText(tmpPath, text)
+
+  try {
+    const old = await readText(path)
+    if (old != null) {
+      await writeText(bakPath, old)
+    }
+    // Android rename 不允许目标已存在，先删旧文件再改名
+    await remove(path, dir)
+    await Filesystem.rename({ from: tmpPath, to: path, directory: dir })
+  } catch (e) {
+    await remove(tmpPath, dir)
+    throw e
+  }
+}
+
 async function readText(path) {
   try {
     const data = await readFileInternal(path, mainDirectory(), Encoding.UTF8)
@@ -319,17 +344,31 @@ async function clearImageCache() {
 // ==================== 任务持久化 ====================
 
 async function saveTasks(tasks) {
-  await writeText(taskFilePath(), JSON.stringify(tasks, null, 2))
+  await writeTextAtomic(taskFilePath(), JSON.stringify(tasks, null, 2))
+}
+
+function parseTasks(text) {
+  if (!text) return null
+  try {
+    const data = JSON.parse(text)
+    return Array.isArray(data) ? data : null
+  } catch {
+    return null
+  }
 }
 
 async function loadTasks() {
-  const text = await readText(taskFilePath())
-  if (!text) return []
-  try {
-    return JSON.parse(text)
-  } catch {
-    return []
+  const file = taskFilePath()
+  const parsed = parseTasks(await readText(file))
+  if (parsed) return parsed
+
+  // 主文件缺失或损坏时退回最近一次备份
+  const backup = parseTasks(await readText(`${file}.bak`))
+  if (backup) {
+    console.warn('[offlineStorage] 任务文件读取失败，已从 .bak 备份恢复')
+    return backup
   }
+  return []
 }
 
 export const offlineStorage = {

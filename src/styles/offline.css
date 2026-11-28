@@ -153,3 +153,17 @@
     font-size: 26px;
   }
 }
+
+/* ============ 旧 WebView（不支持 flex gap）回退，见 main.js 探测 ============ */
+.no-flex-gap .off-list > * + * {
+  margin-top: 10px;
+}
+.no-flex-gap .off-card-main > * + * {
+  margin-left: 12px;
+}
+.no-flex-gap .off-meta > * + * {
+  margin-left: 10px;
+}
+.no-flex-gap .off-actions > * + * {
+  margin-left: 4px;
+}

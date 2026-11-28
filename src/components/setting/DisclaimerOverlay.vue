@@ -172,4 +172,9 @@ function agree() {
     font-size: 14px;
   }
 }
+
+/* 旧 WebView（不支持 flex gap）回退，见 main.js 探测 */
+.no-flex-gap .disc-actions > * + * {
+  margin-left: 10px;
+}
 </style>

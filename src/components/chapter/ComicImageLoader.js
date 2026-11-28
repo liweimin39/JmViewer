@@ -23,6 +23,8 @@ export class ComicImageLoader {
   objectUrls = new Set()
   // 队列已满时暂存的容器，腾出空位后按顺序补上
   pendingContainers = new Set()
+  // 已销毁标记，避免卸载后点击重试再触发加载
+  _destroyed = false
 
   constructor(id) {
     this.id = id
@@ -343,10 +345,34 @@ export class ComicImageLoader {
     container.innerHTML = ''
     const errorDiv = document.createElement('div')
     errorDiv.className = 'reader-error'
-    errorDiv.textContent = `加载失败`
+    errorDiv.title = errorMsg || ''
+
+    const text = document.createElement('span')
+    text.textContent = '加载失败'
+    errorDiv.appendChild(text)
+
+    const retryBtn = document.createElement('button')
+    retryBtn.type = 'button'
+    retryBtn.className = 'reader-error-retry'
+    retryBtn.textContent = '重试'
+    retryBtn.addEventListener('click', () => this.#retryLoad(container))
+    errorDiv.appendChild(retryBtn)
+
     container.appendChild(errorDiv)
     this.#finalizeLoad(container)
     console.warn(`图片加载失败: ${container.dataset.path} - ${errorMsg}`)
+  }
+
+  /** 单张图片重试：清掉失败状态后重新交给观察器加载 */
+  #retryLoad(container) {
+    if (this._destroyed || !container?.isConnected) return
+
+    // 失败块此前被计入已加载，重试成功后重新计数，避免进度虚高
+    this.loadedCount = Math.max(0, this.loadedCount - 1)
+    this.loadingMap.delete(container)
+    container.dataset.loaded = 'false'
+    container.innerHTML = ''
+    this.intersectionObserver.observe(container)
   }
 
   #finalizeLoad(container) {
@@ -375,6 +401,7 @@ export class ComicImageLoader {
 
   // ★ Vue 迁移新增：卸载时清理所有观察器和队列
   destroy() {
+    this._destroyed = true
     this.intersectionObserver.disconnect()
     this.progressObserver.disconnect()
     this.loadingMap.clear()

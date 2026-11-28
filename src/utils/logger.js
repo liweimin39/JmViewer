@@ -5,6 +5,13 @@ const LOG_FILE = 'app.log'
 const MAX_MEMORY_LOGS = 500
 const MAX_FILE_SIZE = 2 * 1024 * 1024 // 2MB
 const SAVE_DEBOUNCE_MS = 3000
+// 单条日志最大长度，避免超长对象/堆栈把日志文件撑爆
+const MAX_MESSAGE_LENGTH = 4 * 1024
+// 对象序列化限制：层级 / 字符串 / 数组项 / 字段数
+const MAX_ARG_DEPTH = 3
+const MAX_STRING_LENGTH = 512
+const MAX_ARRAY_ITEMS = 30
+const MAX_OBJECT_KEYS = 30
 
 const LEVELS = { debug: 0, info: 1, warn: 2, error: 3 }
 const LEVEL_LABEL = { debug: 'DEBUG', info: 'INFO ', warn: 'WARN ', error: 'ERROR' }
@@ -237,10 +244,15 @@ class Logger {
   // ==================== 内部：记录 ====================
 
   _log(level, args) {
+    let message = args.map((a) => this._formatArg(a)).join(' ')
+    if (message.length > MAX_MESSAGE_LENGTH) {
+      message = message.slice(0, MAX_MESSAGE_LENGTH) + '…(已截断)'
+    }
+
     const entry = {
       time: new Date().toISOString(),
       level,
-      message: args.map((a) => this._formatArg(a)).join(' '),
+      message,
     }
 
     this.logs.push(entry)
@@ -273,14 +285,54 @@ class Logger {
       return `<${(arg.tagName || 'element').toLowerCase()}>`
     }
     try {
-      const result = JSON.stringify(arg)
-      if (result === '{}' || result === undefined) {
-        return String(arg)
-      }
-      return result
+      return this._serialize(arg)
     } catch {
       return String(arg)
     }
+  }
+
+  /** 限深 / 限长的安全序列化，避免大对象或循环引用拖慢日志 */
+  _serialize(value) {
+    const seen = new WeakSet()
+
+    const walk = (val, depth) => {
+      if (val === null || typeof val !== 'object') {
+        if (typeof val === 'function') return '[Function]'
+        if (typeof val === 'string' && val.length > MAX_STRING_LENGTH) {
+          return val.slice(0, MAX_STRING_LENGTH) + '…(截断)'
+        }
+        return val
+      }
+      if (typeof val.nodeType === 'number') {
+        return `<${(val.tagName || 'element').toLowerCase()}>`
+      }
+      if (seen.has(val)) return '[循环引用]'
+      if (depth >= MAX_ARG_DEPTH) return Array.isArray(val) ? '[Array]' : '[Object]'
+
+      seen.add(val)
+
+      if (Array.isArray(val)) {
+        const list = val.slice(0, MAX_ARRAY_ITEMS).map((item) => walk(item, depth + 1))
+        if (val.length > MAX_ARRAY_ITEMS) list.push(`…共 ${val.length} 项`)
+        return list
+      }
+
+      const keys = Object.keys(val)
+      const out = {}
+      for (const key of keys.slice(0, MAX_OBJECT_KEYS)) {
+        out[key] = walk(val[key], depth + 1)
+      }
+      if (keys.length > MAX_OBJECT_KEYS) {
+        out['…'] = `共 ${keys.length} 个字段`
+      }
+      return out
+    }
+
+    const result = JSON.stringify(walk(value, 0))
+    if (result === undefined) return String(value)
+    return result.length > MAX_MESSAGE_LENGTH
+      ? result.slice(0, MAX_MESSAGE_LENGTH) + '…(截断)'
+      : result
   }
 
   _formatLine(entry) {
@@ -331,6 +383,14 @@ class Logger {
 
   // ==================== 内部：保存 ====================
 
+  /** 生产环境 debug 级别不落盘，减少无意义写文件 */
+  _shouldPersist(entry) {
+    if (import.meta.env && import.meta.env.PROD) {
+      return entry.level !== 'debug'
+    }
+    return true
+  }
+
   async _flushSave() {
     if (!Capacitor.isNativePlatform()) return
     if (this._saving) return
@@ -348,7 +408,15 @@ class Logger {
         })
       } catch {}
 
-      const newEntries = this.logs.slice(this._lastSavedIndex)
+      const newEntries = this.logs
+        .slice(this._lastSavedIndex)
+        .filter((e) => this._shouldPersist(e))
+
+      if (newEntries.length === 0) {
+        this._lastSavedIndex = this.logs.length
+        return
+      }
+
       const text = newEntries.map((e) => this._formatLine(e)).join('\n') + '\n'
 
       let size = 0
