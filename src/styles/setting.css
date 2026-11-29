@@ -128,6 +128,31 @@
   flex-shrink: 0;
 }
 
+/* 标签 + 操作按钮行：窄屏保持同一行，说明文字另起一行 */
+.option.option-action {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.option-action .option-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.option-action .section-tip {
+  flex: 1 0 100%;
+  margin: 4px 0 0;
+}
+
+@media (max-width: 380px) {
+  .option-action .setting-action-btn {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+}
+
 /* ============ 可点击选项 ============ */
 .option-clickable {
   cursor: pointer;

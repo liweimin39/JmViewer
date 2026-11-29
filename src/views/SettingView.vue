@@ -257,9 +257,11 @@ function goAbout() {
       </div>
 
       <!-- 临时文件 + 网页图片缓存 -->
-      <div class="option">
-        <span class="option-label">临时文件：</span>
-        <span class="tmp-size">占用 {{ tmpSizeText }}</span>
+      <div class="option option-action">
+        <div class="option-main">
+          <span class="option-label">临时文件：</span>
+          <span class="tmp-size">占用 {{ tmpSizeText }}</span>
+        </div>
         <button class="setting-action-btn" @click="handleClearTmp">清理临时文件</button>
         <p class="section-tip">
           同时清理网页缓存的图片（Android / iOS 清理 WebView 缓存，Web 端由浏览器管理）
@@ -267,9 +269,9 @@ function goAbout() {
       </div>
 
       <!-- 开发者日志 -->
-      <div class="option">
+      <div class="option option-action">
         <span class="option-label">开发者日志：</span>
-        <button class="setting-action-btn" @click="showLogs = true">查看 / 导出日志</button>
+        <button class="setting-action-btn" @click="showLogs = true">查看 / 导出</button>
       </div>
 
       <!-- 免责声明 -->
