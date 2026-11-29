@@ -270,6 +270,42 @@ async function listDirRaw(path) {
   return listDir(path, rawDirectory())
 }
 
+/** 递归统计目录占用（字节） */
+async function dirSize(path, directory) {
+  const dir = directory || mainDirectory()
+  let total = 0
+  const items = await listDir(path, dir)
+  for (const item of items) {
+    const child = joinPath(path, item.name)
+    if (item.type === 'directory') {
+      total += await dirSize(child, dir)
+    } else {
+      total += item.size || (await getSize(child, dir))
+    }
+  }
+  return total
+}
+
+/** 临时文件总占用（不含 Tmp/logs） */
+async function getTmpSize() {
+  let total = 0
+  const tmp = tmpRootPath()
+  const items = await listDir(tmp)
+  for (const item of items) {
+    if (item.name === LOGS_DIR) continue
+    const child = joinPath(tmp, item.name)
+    if (item.type === 'directory') total += await dirSize(child)
+    else total += item.size || (await getSize(child))
+  }
+
+  // Android 原图缓存存放在 ExternalCache，需单独累加
+  if (isAndroid()) {
+    total += await dirSize(joinPath(TMP_DIR, RAW_IMAGES_DIR), rawDirectory())
+  }
+
+  return total
+}
+
 // ==================== 初始化 ====================
 
 async function initDirs() {
@@ -417,6 +453,8 @@ export const offlineStorage = {
   getUriRaw,
   listDir,
   listDirRaw,
+  dirSize,
+  getTmpSize,
 
   saveTasks,
   loadTasks,

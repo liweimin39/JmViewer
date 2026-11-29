@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import LogsPanel from '@/components/setting/LogsPanel.vue'
 import CustomThemeEditor from '@/components/setting/CustomThemeEditor.vue'
@@ -83,6 +83,34 @@ function goApiProxy() {
   router.push({ name: 'setting-api-proxy' })
 }
 
+// 临时文件占用
+const tmpSize = ref(0)
+const tmpSizeReady = ref(false)
+
+function formatSize(bytes) {
+  if (!bytes) return '0 B'
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
+  if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB'
+  return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB'
+}
+
+const tmpSizeText = computed(() =>
+  tmpSizeReady.value ? formatSize(tmpSize.value) : '计算中…',
+)
+
+async function refreshTmpSize() {
+  try {
+    tmpSize.value = await offlineStorage.getTmpSize()
+  } catch {
+    tmpSize.value = 0
+  } finally {
+    tmpSizeReady.value = true
+  }
+}
+
+onMounted(refreshTmpSize)
+
 async function handleClearTmp() {
   if (!confirm('确定清理临时文件吗？将同时清理网页缓存的图片')) return
   try {
@@ -96,6 +124,7 @@ async function handleClearTmp() {
     else if (supported) notes.push('网页图片缓存清理失败')
     else notes.push('当前平台无法清理浏览器图片缓存')
     alert(notes.join('\n'))
+    refreshTmpSize()
   } catch (e) {
     alert('清理失败：' + (e?.message || '未知错误'))
   }
@@ -230,6 +259,7 @@ function goAbout() {
       <!-- 临时文件 + 网页图片缓存 -->
       <div class="option">
         <span class="option-label">临时文件：</span>
+        <span class="tmp-size">占用 {{ tmpSizeText }}</span>
         <button class="setting-action-btn" @click="handleClearTmp">清理临时文件</button>
         <p class="section-tip">
           同时清理网页缓存的图片（Android / iOS 清理 WebView 缓存，Web 端由浏览器管理）

@@ -121,6 +121,13 @@
   background: var(--theme-accent-strong);
 }
 
+/* 临时文件占用大小 */
+.tmp-size {
+  font-size: 14px;
+  color: var(--theme-text-weak);
+  flex-shrink: 0;
+}
+
 /* ============ 可点击选项 ============ */
 .option-clickable {
   cursor: pointer;
