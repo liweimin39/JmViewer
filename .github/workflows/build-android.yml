@@ -1,8 +1,6 @@
 name: Build Android APK
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       sign_release:
@@ -10,6 +8,10 @@ on:
         required: true
         type: boolean
         default: false
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
