@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { Capacitor } from '@capacitor/core'
 import { App } from '@capacitor/app'
 import pkg from '../../../package.json'
+import { checkForUpdate } from '@/utils/versionCheck.js'
 import '@/styles/setting.css'
 
 const router = useRouter()
@@ -12,16 +13,52 @@ const appName = ref('JmViewer')
 // Web 端没有原生包信息，回退到 package.json 中的版本号
 const version = ref(pkg.version)
 
+// 版本检查状态
+const checking = ref(false)
+const checkTip = ref('')
+const latest = ref(null)
+const showUpdate = ref(false)
+
 onMounted(async () => {
-  if (!Capacitor.isNativePlatform()) return
-  try {
-    const info = await App.getInfo()
-    if (info?.name) appName.value = info.name
-    if (info?.version) version.value = info.version
-  } catch {
-    // 获取失败时保留 package.json 版本
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const info = await App.getInfo()
+      if (info?.name) appName.value = info.name
+      if (info?.version) version.value = info.version
+    } catch {
+      // 获取失败时保留 package.json 版本
+    }
   }
+  // 进入页面时静默检查一次，失败不打扰用户
+  runCheck({ silent: true })
 })
+
+async function runCheck({ silent = false } = {}) {
+  if (checking.value) return
+  checking.value = true
+  if (!silent) checkTip.value = ''
+
+  try {
+    const result = await checkForUpdate(version.value)
+    if (result.hasUpdate) {
+      latest.value = result
+      checkTip.value = `发现新版本 ${result.latestVersion}`
+      if (!silent) showUpdate.value = true
+    } else {
+      latest.value = null
+      checkTip.value = `已是最新版本（${version.value}）`
+    }
+  } catch (e) {
+    console.warn('[版本检查] 失败:', e?.message || e)
+    if (!silent) checkTip.value = '检查失败，请检查网络后重试'
+  } finally {
+    checking.value = false
+  }
+}
+
+function handleCheckUpdate() {
+  runCheck()
+}
 
 function goBack() {
   if (window.history.state && window.history.state.position > 0) {
@@ -64,6 +101,17 @@ function goBack() {
         </div>
       </div>
 
+      <!-- 版本检查 -->
+      <div class="option option-action">
+        <div class="option-main">
+          <span class="option-label">版本检查：</span>
+          <span v-if="checkTip" class="uv-tip">{{ checkTip }}</span>
+        </div>
+        <button class="setting-action-btn uv-check" :disabled="checking" @click="handleCheckUpdate">
+          {{ checking ? '检查中…' : '检查更新' }}
+        </button>
+      </div>
+
       <div class="option">
         <span class="option-label">应用简介：</span>
         <p class="about-text">
@@ -96,6 +144,26 @@ function goBack() {
       <div class="option">
         <span class="option-label">技术栈：</span>
         <span class="about-inline">Vue 3 · Vite · Capacitor</span>
+      </div>
+    </div>
+
+    <!-- 新版本提示 -->
+    <div v-if="showUpdate && latest" class="uv-overlay" @click.self="showUpdate = false">
+      <div class="uv-panel">
+        <h3 class="uv-title">发现新版本</h3>
+        <p class="uv-desc">当前 {{ version }} → 最新 {{ latest.latestVersion }}</p>
+        <pre v-if="latest.notes" class="uv-notes">{{ latest.notes }}</pre>
+        <div class="uv-actions">
+          <button class="uv-btn" @click="showUpdate = false">稍后</button>
+          <a
+            class="uv-btn uv-primary"
+            :href="latest.url"
+            target="_blank"
+            rel="noopener"
+            @click="showUpdate = false"
+            >前往下载</a
+          >
+        </div>
       </div>
     </div>
   </div>
@@ -133,5 +201,83 @@ function goBack() {
 .about-inline {
   font-size: 15px;
   color: var(--theme-text-option);
+}
+
+/* 版本检查 */
+.uv-tip {
+  font-size: 13px;
+  color: var(--theme-text-weak);
+}
+.uv-check:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.uv-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.5);
+}
+.uv-panel {
+  width: 100%;
+  max-width: 420px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 18px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--theme-surface);
+  color: var(--theme-text-body);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+.uv-title {
+  margin: 0;
+  font-size: 17px;
+  color: var(--theme-text-heading);
+}
+.uv-desc {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--theme-text-muted);
+}
+.uv-notes {
+  margin: 12px 0 0;
+  max-height: 45vh;
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--theme-neutral-bg);
+  color: var(--theme-text-body);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.uv-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+.uv-btn {
+  padding: 8px 16px;
+  border: 1px solid var(--theme-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--theme-text-body);
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.uv-primary {
+  border-color: transparent;
+  background: var(--theme-accent-main);
+  color: var(--theme-text-on-accent);
 }
 </style>
