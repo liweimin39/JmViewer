@@ -47,6 +47,7 @@ public class StoragePermissionPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "checkAllFilesAccess", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openAllFilesAccess", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearWebCache", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getWebCacheSize", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "exitApp", returnType: CAPPluginReturnPromise),
     ]
 
@@ -102,6 +103,45 @@ public class StoragePermissionPlugin: CAPPlugin, CAPBridgedPlugin {
             URLCache.shared.removeAllCachedResponses()
             call.resolve()
         }
+    }
+
+    /// 统计网页缓存占用：WebKit 网络缓存目录 + URLCache 共享缓存
+    /// 与 clearWebCache 的清理范围对应，供设置页展示
+    @objc func getWebCacheSize(_ call: CAPPluginCall) {
+        var total: Int64 = 0
+        let fm = FileManager.default
+
+        if let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first {
+            total += StoragePermissionPlugin.directorySize(
+                caches.appendingPathComponent("WebKit/NetworkCache"))
+            total += StoragePermissionPlugin.directorySize(
+                caches.appendingPathComponent("com.apple.WebKit.Networking"))
+            total += StoragePermissionPlugin.directorySize(
+                caches.appendingPathComponent("com.apple.WebKit.WebContent"))
+        }
+
+        // WKWebView 部分请求走 URLCache 共享缓存
+        total += Int64(URLCache.shared.currentDiskUsage)
+
+        call.resolve(["bytes": total])
+    }
+
+    /// 递归累加目录内文件大小；不可读的文件跳过
+    private static func directorySize(_ url: URL) -> Int64 {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: url.path) else { return 0 }
+
+        var total: Int64 = 0
+        if let enumerator = fm.enumerator(atPath: url.path) {
+            while let relative = enumerator.nextObject() as? String {
+                let fullPath = url.appendingPathComponent(relative).path
+                if let attrs = try? fm.attributesOfItem(atPath: fullPath),
+                   let size = (attrs[.size] as? NSNumber)?.int64Value {
+                    total += size
+                }
+            }
+        }
+        return total
     }
 
     // MARK: - 辅助

@@ -83,9 +83,9 @@ function goApiProxy() {
   router.push({ name: 'setting-api-proxy' })
 }
 
-// 临时文件占用
-const tmpSize = ref(0)
-const tmpSizeReady = ref(false)
+// 缓存文件占用（临时文件 + 网页缓存）
+const cacheSize = ref(0)
+const cacheSizeReady = ref(false)
 
 function formatSize(bytes) {
   if (!bytes) return '0 B'
@@ -95,24 +95,28 @@ function formatSize(bytes) {
   return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB'
 }
 
-const tmpSizeText = computed(() =>
-  tmpSizeReady.value ? formatSize(tmpSize.value) : '计算中…',
+const cacheSizeText = computed(() =>
+  cacheSizeReady.value ? formatSize(cacheSize.value) : '计算中…',
 )
 
-async function refreshTmpSize() {
+async function refreshCacheSize() {
   try {
-    tmpSize.value = await offlineStorage.getTmpSize()
+    const [tmp, web] = await Promise.all([
+      offlineStorage.getTmpSize(),
+      offlineStorage.getWebCacheSize(),
+    ])
+    cacheSize.value = tmp + web
   } catch {
-    tmpSize.value = 0
+    cacheSize.value = 0
   } finally {
-    tmpSizeReady.value = true
+    cacheSizeReady.value = true
   }
 }
 
-onMounted(refreshTmpSize)
+onMounted(refreshCacheSize)
 
-async function handleClearTmp() {
-  if (!confirm('确定清理临时文件吗？将同时清理网页缓存的图片')) return
+async function handleClearCache() {
+  if (!confirm('确定清理缓存文件吗？将同时清理临时文件与网页缓存的图片')) return
   try {
     const { failed } = await offlineStorage.clearTmp()
     const { supported, cleared } = await offlineStorage.clearImageCache()
@@ -124,7 +128,7 @@ async function handleClearTmp() {
     else if (supported) notes.push('网页图片缓存清理失败')
     else notes.push('当前平台无法清理浏览器图片缓存')
     alert(notes.join('\n'))
-    refreshTmpSize()
+    refreshCacheSize()
   } catch (e) {
     alert('清理失败：' + (e?.message || '未知错误'))
   }
@@ -256,15 +260,15 @@ function goAbout() {
         </svg>
       </div>
 
-      <!-- 临时文件 + 网页图片缓存 -->
+      <!-- 缓存文件（临时文件 + 网页图片缓存） -->
       <div class="option option-action">
         <div class="option-main">
-          <span class="option-label">临时文件：</span>
-          <span class="tmp-size">占用 {{ tmpSizeText }}</span>
+          <span class="option-label">缓存文件：</span>
+          <span class="tmp-size">占用 {{ cacheSizeText }}</span>
         </div>
-        <button class="setting-action-btn" @click="handleClearTmp">清理临时文件</button>
+        <button class="setting-action-btn" @click="handleClearCache">清理缓存文件</button>
         <p class="section-tip">
-          同时清理网页缓存的图片（Android / iOS 清理 WebView 缓存，Web 端由浏览器管理）
+          包含临时文件与网页缓存的图片（Android / iOS 清理 WebView 缓存，Web 端由浏览器管理）
         </p>
       </div>
 

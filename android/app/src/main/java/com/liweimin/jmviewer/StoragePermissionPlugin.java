@@ -95,6 +95,38 @@ public class StoragePermissionPlugin extends Plugin {
         });
     }
 
+    /**
+     * 统计网页缓存占用：应用缓存目录（WebView HTTP 缓存位于此处）+ app_webview 数据目录
+     * 仅 Android 提供，用于设置页展示缓存总大小
+     */
+    @PluginMethod
+    public void getWebCacheSize(PluginCall call) {
+        long total = 0;
+        try {
+            total += dirSize(getContext().getCacheDir());
+        } catch (Exception ignored) {}
+        try {
+            File dataDir = new File(getContext().getApplicationInfo().dataDir);
+            total += dirSize(new File(dataDir, "app_webview"));
+        } catch (Exception ignored) {}
+
+        JSObject result = new JSObject();
+        result.put("bytes", total);
+        call.resolve(result);
+    }
+
+    private long dirSize(File file) {
+        if (file == null || !file.exists()) return 0;
+        if (file.isFile()) return file.length();
+        File[] children = file.listFiles();
+        if (children == null) return 0;
+        long total = 0;
+        for (File child : children) {
+            total += dirSize(child);
+        }
+        return total;
+    }
+
     // ==================== 打开文件夹 ====================
 
     @PluginMethod

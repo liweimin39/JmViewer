@@ -286,7 +286,7 @@ async function dirSize(path, directory) {
   return total
 }
 
-/** 临时文件总占用（不含 Tmp/logs） */
+/** 缓存文件总占用（临时文件，不含 Tmp/logs） */
 async function getTmpSize() {
   let total = 0
   const tmp = tmpRootPath()
@@ -304,6 +304,23 @@ async function getTmpSize() {
   }
 
   return total
+}
+
+/**
+ * 网页缓存占用（WebView 加载图片/资源产生的缓存）
+ * - Android / iOS：原生统计（WebView 缓存目录 + URLCache）
+ * - Web：无法查询，返回 0（由浏览器管理）
+ */
+async function getWebCacheSize() {
+  if (!isNative()) return 0
+  try {
+    const { registerPlugin } = await import('@capacitor/core')
+    const StoragePermission = registerPlugin('StoragePermission')
+    const { bytes } = await StoragePermission.getWebCacheSize()
+    return Number(bytes) || 0
+  } catch {
+    return 0
+  }
 }
 
 // ==================== 初始化 ====================
@@ -455,6 +472,7 @@ export const offlineStorage = {
   listDirRaw,
   dirSize,
   getTmpSize,
+  getWebCacheSize,
 
   saveTasks,
   loadTasks,
