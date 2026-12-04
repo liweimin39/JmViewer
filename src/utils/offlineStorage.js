@@ -157,6 +157,32 @@ async function writeBase64(path, base64) {
   await writeFileInternal(path, base64, mainDirectory())
 }
 
+/**
+ * 原子写入 base64 文件：先写 .tmp，成功后再替换目标
+ * 避免应用被杀/中断时留下半截文件，被断点续传误判为「已下载」
+ */
+async function writeBase64Atomic(path, base64) {
+  const dir = mainDirectory()
+  const tmp = `${path}.tmp`
+  await writeFileInternal(tmp, base64, dir)
+
+  try {
+    if (await exists(path, dir)) {
+      await Filesystem.deleteFile({ path, directory: dir })
+    }
+    await Filesystem.rename({ from: tmp, to: path, directory: dir, toDirectory: dir })
+  } catch {
+    // 不支持 rename 时退回直接写入，并清理临时文件
+    try {
+      await writeFileInternal(path, base64, dir)
+    } finally {
+      try {
+        await Filesystem.deleteFile({ path: tmp, directory: dir })
+      } catch {}
+    }
+  }
+}
+
 async function readBase64(path) {
   try {
     let data = await readFileInternal(path, mainDirectory())
@@ -318,7 +344,9 @@ async function getWebCacheSize() {
     const StoragePermission = registerPlugin('StoragePermission')
     const { bytes } = await StoragePermission.getWebCacheSize()
     return Number(bytes) || 0
-  } catch {
+  } catch (e) {
+    // 旧安装包没有该方法时会走到这里，提示需重新打包原生应用
+    console.warn('[Storage] 获取网页缓存大小失败:', e?.message || e)
     return 0
   }
 }
@@ -455,6 +483,7 @@ export const offlineStorage = {
   writeText,
   readText,
   writeBase64,
+  writeBase64Atomic,
   readBase64,
 
   writeRawBase64,

@@ -196,12 +196,13 @@ src/
 
 流程：
 
-1. `init()`：初始化目录 → 清 Tmp → 载入任务（SQLite 优先，失败回退 `download-tasks.json`）→ 修正中断任务 → 调度 → 后台补存历史封面。
+1. `init()`：初始化目录 → 清 Tmp → 载入任务（SQLite 优先，失败回退 `download-tasks.json`）→ 修正中断任务 → 调度 → 后台补存历史封面 → 后台校验已完成任务完整性（图片缺失则降级为暂停，可继续补全）。
 2. `addTask(album, chapters)`：同专辑已有进行中任务则拒绝；写 `albums` 记录并保存封面。
-3. `_runTask()`：按章节串行，先请求 chapter 接口拿 `images`，再逐图下载，每章完成后写 `chapters` + `images`。
-4. `_downloadChapter()`：目标文件存在且 > 100 字节则跳过（断点续传）；`fetch` → 必要时解密 → 写盘。
-5. 完成：原生端不打包，统计目录大小，`outputPath = Comics/{albumId}`；Web 端走 `zipHelper` 打包。
-6. 删除 / 清空已完成：同时删除图片目录、SQLite 记录与任务。
+3. `_runTask()`：按章节串行。已完整下载的章节（SQLite 有记录且文件齐全）直接跳过；其余章节请求 chapter 接口拿 `images`（空列表自动重试，仍为空则失败，不静默跳过），再逐图下载，每章完成后写 `chapters` + `images`。
+4. `_downloadChapter()`：目标文件存在且 > 100 字节则跳过（断点续传）；`fetch` → 必要时解密 → 原子写入（`.tmp` 后 rename，避免半截文件被误判完成）。
+5. 完成前逐张核对本次期望的图片是否都已完整落盘，缺失则报错重试，避免任务假完成。
+6. 完成：原生端不打包，统计目录大小，`outputPath = Comics/{albumId}`；Web 端走 `zipHelper` 打包。
+7. 删除 / 清空已完成：同时删除图片目录、SQLite 记录与任务。
 
 封面：`_saveCover` 优先使用 `imgServers[0]`（唯一下发 `Access-Control-Allow-Origin: *` 的域名），失败回退 `id % 5` 对应域名；写入 `Comics/{albumId}/cover.jpg`。
 

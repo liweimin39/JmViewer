@@ -85,6 +85,8 @@ function goApiProxy() {
 
 // 缓存文件占用（临时文件 + 网页缓存）
 const cacheSize = ref(0)
+const tmpSize = ref(0)
+const webCacheSize = ref(0)
 const cacheSizeReady = ref(false)
 
 function formatSize(bytes) {
@@ -99,14 +101,24 @@ const cacheSizeText = computed(() =>
   cacheSizeReady.value ? formatSize(cacheSize.value) : '计算中…',
 )
 
+const cacheSizeDetail = computed(() =>
+  cacheSizeReady.value
+    ? `临时文件 ${formatSize(tmpSize.value)} · 网页缓存 ${formatSize(webCacheSize.value)}`
+    : '正在统计临时文件与网页缓存…',
+)
+
 async function refreshCacheSize() {
   try {
     const [tmp, web] = await Promise.all([
       offlineStorage.getTmpSize(),
       offlineStorage.getWebCacheSize(),
     ])
+    tmpSize.value = tmp
+    webCacheSize.value = web
     cacheSize.value = tmp + web
   } catch {
+    tmpSize.value = 0
+    webCacheSize.value = 0
     cacheSize.value = 0
   } finally {
     cacheSizeReady.value = true
@@ -268,7 +280,7 @@ function goAbout() {
         </div>
         <button class="setting-action-btn" @click="handleClearCache">清理缓存文件</button>
         <p class="section-tip">
-          包含临时文件与网页缓存的图片（Android / iOS 清理 WebView 缓存，Web 端由浏览器管理）
+          {{ cacheSizeDetail }}；清理会同时删除临时文件与网页缓存的图片（Android / iOS 清理 WebView 缓存，Web 端由浏览器管理）
         </p>
       </div>
 

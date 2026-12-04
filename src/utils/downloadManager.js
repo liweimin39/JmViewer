@@ -15,6 +15,10 @@ const SAVE_THROTTLE_MS = 2000
 const IMAGE_TIMEOUT_MS = 20000
 const IMAGE_ATTEMPTS = 3
 
+// 章节接口重试（拿到空图片列表时重试，避免静默跳过导致任务假完成）
+const CHAPTER_API_ATTEMPTS = 3
+const CHAPTER_API_DELAY_MS = 1500
+
 const SIGNAL_CANCEL = '__CANCEL__'
 const SIGNAL_PAUSE = '__PAUSE__'
 
@@ -111,6 +115,53 @@ class DownloadManager {
     this._pump()
     // 后台补存历史下载缺失的封面，不阻塞启动
     this.backfillCovers()
+    // 后台校验已完成任务，发现图片不全时降级为暂停，允许继续补全
+    this.verifyCompletedTasks()
+  }
+
+  /**
+   * 校验已完成任务的本地图片是否完整
+   * 旧版本中断/半截文件可能被误判为完成，这里在启动后台修正
+   */
+  async verifyCompletedTasks() {
+    if (!Capacitor.isNativePlatform()) return
+
+    let changed = false
+    for (const task of this.tasks) {
+      if (task.status !== DownloadStatus.COMPLETED) continue
+      if (task.integrityChecked) continue
+      const chapters = task._chapters || []
+      if (chapters.length === 0) continue
+
+      let incomplete = false
+      let verifiable = false
+      for (const ch of chapters) {
+        const state = await this._chapterFileState(task.albumId, ch.id)
+        if (state.state !== 'unknown') verifiable = true
+        if (state.state === 'missing') {
+          incomplete = true
+          break
+        }
+      }
+
+      // 数据库不可用 / 无记录时无法判断，下次启动再校验
+      if (!verifiable && !incomplete) continue
+
+      task.integrityChecked = true
+      changed = true
+
+      if (incomplete) {
+        task.status = DownloadStatus.PAUSED
+        task.message = '本地图片不完整，请点击继续补全'
+        task.error = '本地图片不完整'
+        logger.warn('[Download] 已完成任务图片不完整，已标记为暂停:', task.id)
+      }
+    }
+
+    if (changed) {
+      this._notifyImmediate()
+      await this._saveImmediate()
+    }
   }
 
   /** 为已完成的下载补齐本地封面（旧版本下载的数据没有封面） */
@@ -360,6 +411,8 @@ class DownloadManager {
   async _runTask(task) {
     if (this.running.has(task.id)) return
     this.running.add(task.id)
+    // 已安排延迟重试时，finally 不再立即重新调度，避免绕过退避
+    let retryScheduled = false
 
     try {
       const chapters = task._chapters || []
@@ -388,6 +441,9 @@ class DownloadManager {
       }
 
       // ========== 按章节顺序：请求 API → 下载图片 ==========
+      // 记录本次运行期望落盘的图片，完成后逐张核对
+      const expectedFiles = new Map()
+
       for (let ci = 0; ci < chapters.length; ci++) {
         if (task.status === DownloadStatus.CANCELLED) throw new Error(SIGNAL_CANCEL)
         if (task.status === DownloadStatus.PAUSED) throw new Error(SIGNAL_PAUSE)
@@ -395,7 +451,20 @@ class DownloadManager {
         const chapterMeta = chapters[ci]
         const chapterId = chapterMeta.id
 
-        // ① 请求该章节 API
+        // ① 该章节已完整下载（SQLite 有记录且文件齐全）→ 跳过接口请求
+        const state = await this._chapterFileState(task.albumId, chapterId)
+        if (state.state === 'ok') {
+          task.currentChapterIndex = ci + 1
+          task.currentChapterName = chapterMeta.name || `第${ci + 1}章`
+          task.downloadedImages += state.files.length
+          task.totalImages += state.files.length
+          task.progress = Math.round(((ci + 1) / chapters.length) * 90)
+          task.message = `第 ${ci + 1}/${chapters.length} 章 已下载，跳过`
+          this._notify()
+          continue
+        }
+
+        // ② 请求该章节 API（空图片列表会重试，避免静默跳过）
         task.currentChapterIndex = ci + 1
         task.currentChapterName = chapterMeta.name || `第${ci + 1}章`
         task.currentChapterImageIndex = 0
@@ -403,29 +472,18 @@ class DownloadManager {
         task.message = `获取第 ${ci + 1}/${chapters.length} 章数据...`
         this._notifyImmediate()
 
-        let chapterData
-        try {
-          chapterData = await jmApi.getComicChapter(chapterId)
-        } catch (e) {
-          logger.error(`[Download] 获取章节 ${chapterId} 失败:`, e)
-          throw new Error(`获取章节 ${chapterId} 失败`)
-        }
-
-        const images = Array.isArray(chapterData?.images) ? chapterData.images : []
-
-        if (images.length === 0) {
-          logger.warn(`[Download] 章节 ${chapterId} 无图片，跳过`)
-          continue
-        }
+        const chapterData = await this._fetchChapterWithRetry(task, chapterId)
+        const images = chapterData.images
 
         if (chapterData.name) {
           task.currentChapterName = chapterData.name
         }
         task.currentChapterImageTotal = images.length
         task.totalImages += images.length
+        expectedFiles.set(String(chapterId), images.map((n) => getDecodedName(n, chapterId)))
         this._notifyImmediate()
 
-        // ② 下载该章节所有图片
+        // ③ 下载该章节所有图片
         const chapterFull = {
           id: chapterId,
           name: task.currentChapterName,
@@ -433,6 +491,9 @@ class DownloadManager {
         }
         await this._downloadChapter(task, chapterFull, ci, chapters.length)
       }
+
+      // ④ 完成前核对：所有期望的图片都存在且不是半截文件
+      await this._verifyExpectedFiles(task, expectedFiles)
 
       // ========== 完成 ==========
       if (Capacitor.isNativePlatform()) {
@@ -454,6 +515,7 @@ class DownloadManager {
         task.outputPath = decodedDir
         task.fileSize = totalSize
         task.completedAt = new Date().toISOString()
+        task.integrityChecked = false
 
         logger.info('[Download] 原生任务完成:', task.id, '→', decodedDir)
       } else {
@@ -496,6 +558,7 @@ class DownloadManager {
         task.zipFileName = zipFileName
         task.fileSize = blob.size
         task.completedAt = new Date().toISOString()
+        task.integrityChecked = false
 
         task._zipBlob = blob
 
@@ -540,6 +603,7 @@ class DownloadManager {
         task.message = `重试中 (${task.retries}/${MAX_RETRIES})...`
         this._notifyImmediate()
         await this._saveImmediate()
+        retryScheduled = true
         setTimeout(() => {
           this.running.delete(task.id)
           this._pump()
@@ -551,10 +615,12 @@ class DownloadManager {
       task.message = e.message || '下载失败'
       task.error = e.message
     } finally {
-      this.running.delete(task.id)
-      this._notifyImmediate()
-      await this._saveImmediate()
-      this._pump()
+      if (!retryScheduled) {
+        this.running.delete(task.id)
+        this._notifyImmediate()
+        await this._saveImmediate()
+        this._pump()
+      }
     }
   }
 
@@ -616,6 +682,85 @@ class DownloadManager {
     }
 
     throw lastError || new Error('图片下载失败')
+  }
+
+  /**
+   * 请求章节数据；图片列表为空时重试，仍为空则报错
+   * 避免把接口异常当成「空章节」静默跳过，导致任务假完成
+   */
+  async _fetchChapterWithRetry(task, chapterId) {
+    let lastError = null
+
+    for (let attempt = 0; attempt < CHAPTER_API_ATTEMPTS; attempt++) {
+      if (task.status === DownloadStatus.CANCELLED) throw new Error(SIGNAL_CANCEL)
+      if (task.status === DownloadStatus.PAUSED) throw new Error(SIGNAL_PAUSE)
+
+      try {
+        const data = await jmApi.getComicChapter(chapterId)
+        const images = Array.isArray(data?.images) ? data.images : []
+        if (images.length === 0) throw new Error('章节图片列表为空')
+        return { ...data, images }
+      } catch (e) {
+        lastError = e
+        logger.warn(
+          `[Download] 获取章节 ${chapterId} 失败（${attempt + 1}/${CHAPTER_API_ATTEMPTS}）:`,
+          e?.message || e,
+        )
+        if (attempt < CHAPTER_API_ATTEMPTS - 1) {
+          await new Promise((resolve) => setTimeout(resolve, CHAPTER_API_DELAY_MS))
+        }
+      }
+    }
+
+    throw new Error(`获取章节 ${chapterId} 失败：${lastError?.message || '无图片数据'}`)
+  }
+
+  /**
+   * 判断章节是否已完整落盘
+   * @returns {Promise<{state:'ok'|'missing'|'unknown', files:string[]}>}
+   *   ok=SQLite 有记录且文件齐全；missing=有记录但文件缺失/半截；unknown=无法判断（无记录或数据库不可用）
+   */
+  async _chapterFileState(albumId, chapterId) {
+    try {
+      const files = await offlineDB.getChapterFiles(albumId, chapterId)
+      if (files === null || files.length === 0) {
+        return { state: 'unknown', files: [] }
+      }
+      const missing = await this._findMissingFiles(albumId, chapterId, files)
+      return { state: missing.length === 0 ? 'ok' : 'missing', files }
+    } catch {
+      return { state: 'unknown', files: [] }
+    }
+  }
+
+  /** 返回章节目录中缺失或小于 100 字节的文件名 */
+  async _findMissingFiles(albumId, chapterId, files) {
+    const dir = offlineStorage.decodedChapterPath(albumId, chapterId)
+    const list = await offlineStorage.listDir(dir)
+    const sizeMap = new Map(
+      list.filter((f) => f.type !== 'directory').map((f) => [f.name, f.size || 0]),
+    )
+
+    const missing = []
+    for (const name of files) {
+      let size = sizeMap.get(name) || 0
+      if (!size) size = await offlineStorage.getSize(`${dir}/${name}`)
+      if (size <= 100) missing.push(name)
+    }
+    return missing
+  }
+
+  /** 完成前逐张核对本次运行期望的图片，缺失则抛错，避免任务假完成 */
+  async _verifyExpectedFiles(task, expectedFiles) {
+    const missing = []
+    for (const [chapterId, files] of expectedFiles) {
+      const absent = await this._findMissingFiles(task.albumId, chapterId, files)
+      missing.push(...absent.map((name) => `${chapterId}/${name}`))
+    }
+
+    if (missing.length > 0) {
+      throw new Error(`有 ${missing.length} 张图片未完整落盘（${missing[0]}），请重试`)
+    }
   }
 
   /**
@@ -703,7 +848,8 @@ class DownloadManager {
           throw new Error('图片数据无效')
         }
 
-        await offlineStorage.writeBase64(decodedPath, decodedBase64)
+        // 原子写入：避免中断留下半截文件，被下次断点续传误判为已完成
+        await offlineStorage.writeBase64Atomic(decodedPath, decodedBase64)
 
         // 解密结果已落盘，原图作为中间产物删除
         await offlineStorage.removeRaw(rawPath)
@@ -774,6 +920,7 @@ class DownloadManager {
       task.message = '等待下载'
       task.error = null
       task.retries = 0
+      task.integrityChecked = false
       this.running.delete(taskId)
       this._notifyImmediate()
       await this._saveImmediate()

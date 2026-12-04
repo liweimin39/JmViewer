@@ -277,6 +277,25 @@ async function listChapters(albumId) {
   }))
 }
 
+/**
+ * 读取某章节记录的图片文件名（按 idx 排序），用于校验断点续传是否完整
+ * @returns {Promise<string[]|null>} 数据库不可用返回 null；该章节无记录返回 []
+ */
+async function getChapterFiles(albumId, chapterId) {
+  const conn = await openDB()
+  if (!conn) return null
+
+  const res = await conn.query(
+    `SELECT i.file FROM images i
+       JOIN chapters c ON c.id = i.chapter_id
+      WHERE i.chapter_id = ? AND c.album_id = ?
+      ORDER BY i.idx`,
+    [String(chapterId), String(albumId)],
+  )
+
+  return (res.values || []).map((r) => r.file).filter(Boolean)
+}
+
 /** 删除专辑及其章节、图片记录 */
 async function deleteAlbum(albumId) {
   const conn = await openDB()
@@ -472,6 +491,7 @@ export const offlineDB = {
   getOfflineChapter,
   listAlbums,
   listChapters,
+  getChapterFiles,
 
   saveTasks,
   loadTasks,
