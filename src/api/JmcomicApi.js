@@ -221,6 +221,11 @@ class JmcomicApi {
     return error.status >= 500 || [401, 403, 429].includes(error.status)
   }
 
+  /** 刷新时间戳密钥、令牌与服务器列表（账号接口解密失败时调用） */
+  async refreshToken() {
+    await this.#refreshToken()
+  }
+
   /** 重试前刷新时间戳密钥、令牌与服务器列表 */
   async #refreshToken() {
     this.currentKey = this.#getCurrentKey()

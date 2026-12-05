@@ -81,10 +81,13 @@ function taskFilePath() {
 
 async function mkdirSafe(path, directory) {
   if (!path) return
+  const dir = directory || mainDirectory()
+  // Capacitor 8 对已存在的目录会报 OS-PLUG-FILE-0010，先判断避免无意义的报错
+  if (await exists(path, dir)) return
   try {
-    await Filesystem.mkdir({ path, directory, recursive: true })
+    await Filesystem.mkdir({ path, directory: dir, recursive: true })
   } catch {
-    // 已存在
+    // 并发创建时仍可能报已存在，忽略
   }
 }
 
@@ -92,7 +95,8 @@ async function writeFileInternal(path, data, directory, encoding) {
   const parent = path.substring(0, path.lastIndexOf('/'))
   if (parent) await mkdirSafe(parent, directory)
 
-  const options = { path, data, directory, recursive: true }
+  // 父目录已由 mkdirSafe 创建；不再传 recursive，避免 Capacitor 8 对已存在目录报 0010
+  const options = { path, data, directory }
   if (encoding) options.encoding = encoding
 
   await Filesystem.writeFile(options)

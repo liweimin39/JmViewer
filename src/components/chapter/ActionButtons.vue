@@ -83,6 +83,8 @@ async function loadInitialStates() {
   }
 
   // 云端账号
+  // 没有登录令牌时接口必然失败（服务器返回无法解密的错误数据），直接跳过
+  if (!localStorage.getItem('jwttoken')) return
   try {
     const favList = await userApi.getFavoriteList(1).catch((e) => {
       console.warn('获取收藏列表失败:', e)

@@ -72,14 +72,8 @@ class Logger {
     try {
       const { Filesystem, Encoding } = await import('@capacitor/filesystem')
 
-      // 确保目录存在
-      try {
-        await Filesystem.mkdir({
-          path: this._dirPath(),
-          directory: this._directory(),
-          recursive: true,
-        })
-      } catch {}
+      // 确保目录存在（已存在时直接跳过，避免 Capacitor 8 报 OS-PLUG-FILE-0010）
+      await offlineStorage.ensureDir(this._dirPath())
 
       let content = ''
       try {
@@ -100,7 +94,7 @@ class Logger {
 
       this.info('[Logger] 已加载历史日志:', parsed.length, '条')
     } catch (e) {
-      this._originalConsole?.warn('[Logger] 加载日志失败:', e)
+      this._originalConsole?.warn('[Logger] 加载日志失败:', e?.message || e)
     }
   }
 
@@ -410,13 +404,7 @@ class Logger {
     try {
       const { Filesystem, Encoding } = await import('@capacitor/filesystem')
 
-      try {
-        await Filesystem.mkdir({
-          path: this._dirPath(),
-          directory: this._directory(),
-          recursive: true,
-        })
-      } catch {}
+      await offlineStorage.ensureDir(this._dirPath())
 
       const newEntries = this.logs
         .slice(this._lastSavedIndex)
@@ -480,7 +468,7 @@ class Logger {
       this._saveRetryTimer = setTimeout(() => this._flushSave(), delay)
       this._originalConsole?.warn(
         `[Logger] 保存失败（第 ${this._saveFailCount} 次），${Math.round(delay / 1000)}s 后重试:`,
-        e,
+        e?.message || e,
       )
     } finally {
       this._saving = false

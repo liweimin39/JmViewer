@@ -102,7 +102,16 @@ class UserApi {
 
     // 有加密数据 → 解密
     if (json.data) {
-      const decrypted = this._decryptData(json.data)
+      let decrypted
+      try {
+        decrypted = this._decryptData(json.data)
+      } catch (e) {
+        // 时间戳密钥过期或与服务器不一致，交给上层刷新密钥后重试
+        const err = new Error('数据解密失败')
+        err.__decryptError = true
+        err.cause = e
+        throw err
+      }
       // 接口返回原文提示文本时，由 code 表示业务结果
       if (typeof decrypted === 'string' && Number(json.code) >= 400) {
         const err = new Error(decrypted || `请求失败 (code ${json.code})`)
@@ -149,6 +158,7 @@ class UserApi {
     const maxAttempts = typeof retries === 'number' && retries > 0 ? retries : servers.length
 
     let lastError = null
+    let refreshed = false
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       // 循环使用服务器列表（attempt 超过 servers.length 会绕回来）
@@ -163,6 +173,13 @@ class UserApi {
         // 业务错误立即抛出，不浪费其他域名
         if (!this._shouldRetry(error)) {
           throw error
+        }
+
+        // 解密失败通常是时间戳密钥过期，刷新一次后立即重试
+        if (error.__decryptError && !refreshed) {
+          refreshed = true
+          await jmApi.refreshToken()
+          continue
         }
 
         // 还有下一次尝试，短暂等待后换域名
