@@ -188,12 +188,18 @@ class JmcomicApi {
 
   /** 直连单次请求：发请求、校验状态码、解析并解密 */
   async #directOnce(pathBuilder, count = 5, signal = null) {
+    // 固定本次请求的令牌与解密密钥，避免并发刷新时出现“旧令牌配新密钥”
+    const accessToken = this.accessToken
+    const tokenParamKey = Number(String(accessToken.tokenParam || '').split(',')[0])
+    const decryptKey =
+      Number.isFinite(tokenParamKey) && tokenParamKey > 0 ? tokenParamKey : this.currentKey
+
     const resp = await this.retryFetch(
       (i) => `https://${this.servers[i % this.servers.length]}${pathBuilder()}`,
       {
         headers: {
-          token: this.accessToken.token,
-          tokenParam: this.accessToken.tokenParam,
+          token: accessToken.token,
+          tokenParam: accessToken.tokenParam,
         },
         redirect: 'follow',
         signal: signal || undefined,
@@ -212,7 +218,7 @@ class JmcomicApi {
       throw new Error('响应解析失败')
     }
     if (!json || json.data === undefined) throw new Error('响应缺少 data 字段')
-    return crypto.decryptData(this.currentKey, json.data)
+    return crypto.decryptData(decryptKey, json.data)
   }
 
   /** 判断这次失败值不值得重试：无状态码（网络/解析/解密）或 5xx、鉴权/限流类 4xx */

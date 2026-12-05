@@ -676,12 +676,3 @@ onBeforeUnmount(() => {
     </div>
   </div>
 </template>
-
-<style scoped>
-.user-comics :deep(.comic-item) {
-  width: 150px;
-}
-.user-comics :deep(.comic-item .cover) {
-  height: 200px;
-}
-</style>

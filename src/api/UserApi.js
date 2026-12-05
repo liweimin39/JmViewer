@@ -21,9 +21,27 @@ class UserApi {
     return headers
   }
 
-  // 解密数据
-  _decryptData(cipherText) {
-    return crypto.decryptData(jmApi.currentKey, cipherText)
+  // 解密数据（key 必须与本次请求 tokenParam 中的时间戳一致）
+  _decryptData(cipherText, key) {
+    return crypto.decryptData(key ?? jmApi.currentKey, cipherText)
+  }
+
+  /**
+   * 用当前令牌构造本次请求的请求头和对应的解密密钥
+   * 服务端用 tokenParam 里的时间戳加密响应，因此请求头和解密密钥必须同时取值，
+   * 否则其他请求刷新密钥后，本次请求会出现"发旧令牌、用新密钥解密"的错位
+   */
+  _freshRequest(options) {
+    const accessToken = jmApi.accessToken || {}
+    const headers = { ...(options.headers || {}) }
+    headers.token = accessToken.token
+    headers.tokenParam = accessToken.tokenParam
+
+    const tokenParamKey = Number(String(accessToken.tokenParam || '').split(',')[0])
+    const key =
+      Number.isFinite(tokenParamKey) && tokenParamKey > 0 ? tokenParamKey : jmApi.currentKey
+
+    return { options: { ...options, headers }, key }
   }
 
   /**
@@ -42,7 +60,7 @@ class UserApi {
    * 单次请求（一个域名一次）
    * 内部处理：超时、JSON 解析、解密、错误分类
    */
-  async _requestOnce(url, options = {}) {
+  async _requestOnce(url, options = {}, decryptKey) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT)
 
@@ -100,11 +118,12 @@ class UserApi {
       throw err
     }
 
-    // 有加密数据 → 解密
-    if (json.data) {
+    // 有 data 字段 → 解密或直接使用
+    // 注意：追踪状态等接口会直接返回布尔值（true/false），不能当作密文解密
+    if (json.data !== undefined && json.data !== null) {
       let decrypted
       try {
-        decrypted = this._decryptData(json.data)
+        decrypted = this._decryptData(json.data, decryptKey)
       } catch (e) {
         // 时间戳密钥过期或与服务器不一致，交给上层刷新密钥后重试
         const err = new Error('数据解密失败')
@@ -149,41 +168,60 @@ class UserApi {
       getUrl = () => url
     }
 
-    const servers = jmApi.servers || []
-    if (servers.length === 0) {
+    if (!jmApi.servers || jmApi.servers.length === 0) {
       throw new Error('没有可用的服务器')
     }
 
     // 默认尝试次数 = 服务器数量（每个试一次）
-    const maxAttempts = typeof retries === 'number' && retries > 0 ? retries : servers.length
+    const maxAttempts =
+      typeof retries === 'number' && retries > 0 ? retries : jmApi.servers.length
 
     let lastError = null
     let refreshed = false
+    let attempt = 0
 
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    while (attempt < maxAttempts) {
+      const servers = jmApi.servers || []
+      if (servers.length === 0) {
+        throw new Error('没有可用的服务器')
+      }
+
       // 循环使用服务器列表（attempt 超过 servers.length 会绕回来）
-      const serverIndex = attempt % servers.length
-      const url = getUrl(serverIndex)
+      const url = getUrl(attempt % servers.length)
+
+      // 每次请求都用当前令牌重新取请求头和密钥：刷新密钥后不能继续用旧令牌，
+      // 否则服务端按旧时间戳加密响应、客户端用新密钥解密，仍然失败
+      const { options: freshOptions, key } = this._freshRequest(options)
 
       try {
-        return await this._requestOnce(url, options)
+        return await this._requestOnce(url, freshOptions, key)
       } catch (error) {
         lastError = error
+
+        // 打印失败请求的完整地址，便于直接用同样地址+请求头复测（不输出令牌）
+        console.warn(
+          '[UserApi] 请求失败:',
+          freshOptions.method || 'GET',
+          url,
+          error?.message || error,
+        )
 
         // 业务错误立即抛出，不浪费其他域名
         if (!this._shouldRetry(error)) {
           throw error
         }
 
-        // 解密失败通常是时间戳密钥过期，刷新一次后立即重试
+        // 解密失败通常是时间戳密钥过期：刷新一次后立即重试，且不消耗尝试次数
         if (error.__decryptError && !refreshed) {
           refreshed = true
           await jmApi.refreshToken()
           continue
         }
 
+        attempt++
+
         // 还有下一次尝试，短暂等待后换域名
-        if (attempt < maxAttempts - 1 && RETRY_DELAY > 0) {
+        if (attempt < maxAttempts && RETRY_DELAY > 0) {
           await new Promise((r) => setTimeout(r, RETRY_DELAY))
         }
       }

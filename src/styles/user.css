@@ -189,17 +189,24 @@
 }
 
 /* ============ 用户页卡片尺寸 ============ */
+/* 收藏 / 追踪列表：网格自适应列数，避免固定卡片宽度在窄屏下只剩一列或左右留白不均 */
 .page-user .comics-cr {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  justify-content: stretch;
   gap: 15px;
+  margin-top: 20px;
 }
 .page-user .comic-item {
-  width: 150px;
+  width: auto;
+  min-width: 0;
+  height: auto;
 }
 .page-user .comic-item .cover {
   display: block;
-  height: 200px;
+  position: relative;
+  height: auto;
+  aspect-ratio: 3 / 4;
   overflow: hidden;
 }
 .page-user .comic-item .cover img {
@@ -208,15 +215,26 @@
   object-fit: cover;
 }
 .page-user .c-title {
+  height: 20px;
   font-size: 14px;
+  line-height: 20px;
   margin: 5px 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .page-user .c-sr-title {
+  height: 16px;
   font-size: 12px;
+  line-height: 16px;
   color: var(--theme-text-muted);
+}
+/* 小屏：允许更窄的卡片，360px 左右显示两列，400px 以上显示三列 */
+@media (max-width: 600px) {
+  .page-user .comics-cr {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 10px;
+  }
 }
 
 /* ============ 通知 ============ */

@@ -6,8 +6,11 @@ class Crypto {
         return CryptoJS.MD5(inputStr).toString();
     }
     decryptData(key, cipherText) {
-        // 接口可能直接返回原文：对象原样返回，JSON 字符串直接解析
+        // 接口可能直接返回原文：对象、布尔、数字等原样返回，JSON 字符串直接解析
         if (cipherText && typeof cipherText === 'object') {
+            return cipherText;
+        }
+        if (typeof cipherText !== "string") {
             return cipherText;
         }
         if (typeof cipherText === 'string') {
