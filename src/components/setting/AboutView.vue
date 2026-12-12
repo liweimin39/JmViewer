@@ -4,6 +4,9 @@ import { useRouter } from 'vue-router'
 import { Capacitor } from '@capacitor/core'
 import { App } from '@capacitor/app'
 import pkg from '../../../package.json'
+// 许可文本随包内联，点击后直接弹窗查看，不需要跳转 GitHub
+import licenseText from '../../../LICENSE?raw'
+import noticeText from '../../../NOTICE?raw'
 import { checkForUpdate } from '@/utils/versionCheck.js'
 import '@/styles/setting.css'
 
@@ -18,6 +21,22 @@ const checking = ref(false)
 const checkTip = ref('')
 const latest = ref(null)
 const showUpdate = ref(false)
+
+// 许可/授权文本弹窗
+const showDoc = ref(false)
+const docTitle = ref('')
+const docContent = ref('')
+
+function openDoc(type) {
+  if (type === 'license') {
+    docTitle.value = 'MIT 许可'
+    docContent.value = licenseText
+  } else {
+    docTitle.value = 'NOTICE'
+    docContent.value = noticeText
+  }
+  showDoc.value = true
+}
 
 onMounted(async () => {
   if (Capacitor.isNativePlatform()) {
@@ -142,6 +161,24 @@ function goBack() {
       </div>
 
       <div class="option">
+        <span class="option-label">开源许可：</span>
+        <button type="button" class="option-doc-btn" @click="openDoc('license')">
+          MIT（本项目原创代码）
+        </button>
+      </div>
+
+      <div class="option">
+        <span class="option-label">上游授权：</span>
+        <button type="button" class="option-doc-btn" @click="openDoc('notice')">
+          查看 NOTICE
+        </button>
+        <p class="about-text">
+          本项目基于 Jmcomic-webUI 修改，原作者已于 2026-12-11
+          邮件同意用于非商业用途并保留署名与链接；上游代码版权归原作者，不适用 MIT 许可。
+        </p>
+      </div>
+
+      <div class="option">
         <span class="option-label">技术栈：</span>
         <span class="about-inline">Vue 3 · Vite · Capacitor</span>
       </div>
@@ -163,6 +200,16 @@ function goBack() {
             @click="showUpdate = false"
             >前往下载</a
           >
+        </div>
+      </div>
+    </div>
+    <!-- 许可 / NOTICE 文本 -->
+    <div v-if="showDoc" class="uv-overlay" @click.self="showDoc = false">
+      <div class="uv-panel">
+        <h3 class="uv-title">{{ docTitle }}</h3>
+        <pre class="uv-notes">{{ docContent }}</pre>
+        <div class="uv-actions">
+          <button class="uv-btn" @click="showDoc = false">关闭</button>
         </div>
       </div>
     </div>
@@ -201,6 +248,19 @@ function goBack() {
 .about-inline {
   font-size: 15px;
   color: var(--theme-text-option);
+}
+/* 许可文本按钮：外观与链接一致，但改为应用内弹窗 */
+.option-doc-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--theme-text-option);
+  font-family: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  text-align: left;
+  line-height: 1.4;
 }
 
 /* 版本检查 */
