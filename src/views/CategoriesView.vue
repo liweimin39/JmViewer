@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
 import { jmApi } from '@/api/JmcomicApi.js'
 import { InfinityScrollContainer } from '@/components/general/InfinityScrollContainer.js'
 import { extractList, extractTotal, PAGE_SIZE } from '@/utils/pagination.js'
@@ -13,6 +14,8 @@ const comics = ref([])
 const loadError = ref(null)
 // 是否已到最后一页
 const noMore = ref(false)
+
+const route = useRoute()
 
 const currentFirstIndex = ref(-1)
 const currentSubSlugMap = ref({})
@@ -127,8 +130,26 @@ onMounted(async () => {
   try {
     const data = await jmApi.getCategories()
     categories.value = data.categories || []
+
+    // 从路由预选分类：支持 cid (filter_val) 或 slug 匹配
+    let defaultIndex = 0
+    // 空字符串视为未提供，避免 not_in_category_id 的 cid="" 抢占匹配分支
+    const preCid = route.query.cid != null ? String(route.query.cid).trim() : ''
+    const preSlug = route.query.slug != null ? String(route.query.slug).trim() : ''
+    if (preCid) {
+      const idx = categories.value.findIndex(
+        (c) => String(c.id) === preCid || String(c.slug) === preCid,
+      )
+      if (idx >= 0) defaultIndex = idx
+    } else if (preSlug) {
+      // 推荐接口的 slug 可能存的是中文显示名，需同时匹配分类名称
+      const idx = categories.value.findIndex(
+        (c) => c.slug === preSlug || c.name === preSlug,
+      )
+      if (idx >= 0) defaultIndex = idx
+    }
     if (categories.value.length > 0) {
-      currentFirstIndex.value = 0
+      currentFirstIndex.value = defaultIndex
     }
 
     scrollContainer = new InfinityScrollContainer({

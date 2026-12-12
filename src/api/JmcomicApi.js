@@ -447,6 +447,20 @@ class JmcomicApi {
   }
 
   /**
+   * 获取推荐板块的分页列表
+   * @param {string|number} sectionId - 板块 id（即 section.id）
+   * @param {number} page - 页码，从 0 开始
+   * @param {AbortSignal} [signal] - 外部取消信号
+   * @returns {Promise<Object>} { total, list }
+   */
+  async getPromoteList(sectionId, page, signal = null) {
+    if (this.proxyEnabled) {
+      return this.#proxyRequest('/promote_list', { id: sectionId, page }, signal)
+    }
+    return this.#directData(() => `/promote_list?id=${sectionId}&page=${page}`, signal)
+  }
+
+  /**
    * 获取漫画专辑信息
    * @param {string|number} comicId - 漫画ID
    * @param {AbortSignal} [signal] - 外部取消信号

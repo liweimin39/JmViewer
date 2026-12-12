@@ -12,6 +12,11 @@ const router = createRouter({
       name: 'categories',
       component: () => import('@/views/CategoriesView.vue'),
     },
+    {
+      path: '/promote-section/:id',
+      name: 'promote-section',
+      component: () => import('@/views/PromoteSectionView.vue'),
+    },
     { path: '/setting', name: 'setting', component: () => import('@/views/SettingView.vue') }, // ← 改动
     {
       path: '/about',
