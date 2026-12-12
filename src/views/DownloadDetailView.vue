@@ -117,7 +117,6 @@ async function startDownload() {
 
     await downloadManager.addTask(album.value, chapterList)
     toast(`已添加下载任务：${chapterList.length} 章`, 'success')
-    router.push('/downloads')
   } catch (e) {
     toast(e?.message || '添加下载失败', 'error')
   } finally {
