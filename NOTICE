@@ -1,0 +1,17 @@
+JmViewer
+Copyright (c) 2026 liweimin39
+
+本产品包含基于 Jmcomic-webUI 修改的内容。
+
+上游项目：https://github.com/zrhcdy/Jmcomic-webUI
+上游作者：zhangronghua（GitHub: zrhcdy）
+上游代码版权归原作者所有。
+
+授权情况：
+- 原作者于 2026-12-11 通过邮件回复「可以」，以无偿赠与方式授权本项目基于其项目修改、
+  以开源仓库发布、分发安装包并用于非商业用途，同时要求保留原项目署名与链接；本项目不向用户收取任何费用。
+- 上游仓库未提供 LICENSE 文件，本项目的 MIT 许可不适用于上游代码；
+  上游代码的使用范围以双方邮件确认为准。
+- 如涉及商业用途，需另行取得原作者同意。
+
+第三方依赖（Vue、Vite、Capacitor、JSZip 等）分别遵循其自身许可，详见各依赖包内的许可声明。

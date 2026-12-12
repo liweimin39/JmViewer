@@ -175,5 +175,22 @@ git push origin v1.0.3
 
 ## 致谢
 
-- 原项目：[Jmcomic-webUI](https://github.com/zrhcdy/Jmcomic-webUI)
+- 原项目：[Jmcomic-webUI](https://github.com/zrhcdy/Jmcomic-webUI)，作者 [zrhcdy](https://github.com/zrhcdy)
+- 本项目在原项目基础上重构，已获原作者**无偿赠与授权**（2026-12-11，邮件确认），授权范围以双方邮件确认为准；上游代码版权归原作者所有
+- 本项目免费提供，不收取任何费用；如愿意支持原作者，可前往[原项目仓库](https://github.com/zrhcdy/Jmcomic-webUI)了解
 - [Capacitor](https://capacitorjs.com/) · [Vue.js](https://vuejs.org/) · [JSZip](https://stuk.github.io/jszip/)
+
+---
+
+## 许可
+
+- 本项目由 liweimin39 原创的代码与文档采用 [MIT](LICENSE) 许可。
+- 项目包含基于 [Jmcomic-webUI](https://github.com/zrhcdy/Jmcomic-webUI) 修改的内容，该部分版权归原作者 zrhcdy 所有，依据作者 2026-12-11 的邮件同意使用，**不适用 MIT 许可**。详见 [NOTICE](NOTICE)。
+- 商业用途需另行取得原作者同意。
+
+---
+
+## 支持
+
+- 支持原作者：前往 [Jmcomic-webUI](https://github.com/zrhcdy/Jmcomic-webUI) 了解原项目
+- 支持本项目：给仓库点一个 Star、反馈问题或建议，就是最好的支持；本项目免费提供，不收取任何费用
