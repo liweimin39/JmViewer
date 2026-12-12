@@ -236,3 +236,12 @@ body {
     box-shadow: 0 25px 40px var(--theme-loading-glow);
   }
 }
+
+/* ============ 列表到底提示 ============ */
+.comics-end-tip {
+  text-align: center;
+  color: var(--theme-text-placeholder);
+  font-size: 13px;
+  padding: 20px 0 10px;
+  user-select: none;
+}

@@ -2,6 +2,7 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { jmApi } from '@/api/JmcomicApi.js'
 import { InfinityScrollContainer } from '@/components/general/InfinityScrollContainer.js'
+import { extractList, extractTotal, PAGE_SIZE } from '@/utils/pagination.js'
 import ComicCard from '@/components/latest/ComicCard.vue'
 import '@/styles/latest.css'
 
@@ -9,6 +10,8 @@ const comics = ref([])
 const loading = ref(true)        // 首次加载
 const loadingMore = ref(false)   // 翻页加载
 const loadError = ref(null)
+// 是否已到最后一页
+const noMore = ref(false)
 
 let scrollContainer = null
 
@@ -22,13 +25,23 @@ async function loadContent(page, signal = null) {
   loadError.value = null
 
   try {
-    const list = await jmApi.getLatestContent(page, signal)
-    if (Array.isArray(list)) {
+    const data = await jmApi.getLatestContent(page, signal)
+    const list = extractList(data)
+    const total = extractTotal(data)
+    if (list.length > 0) {
       comics.value = comics.value.concat(list)
-    } else if (list && Array.isArray(list.content)) {
-      comics.value = comics.value.concat(list.content)
-      if (list.total !== undefined && scrollContainer) {
-        scrollContainer.maxPageIndex = Math.ceil(list.total / 80)
+    }
+    // 最新接口多为纯数组：有总数按总数算页数，没有则按整页条数兜底
+    if (total !== null) {
+      const maxPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
+      if (scrollContainer) {
+        scrollContainer.maxPageIndex = maxPage
+      }
+      noMore.value = page >= maxPage
+    } else {
+      noMore.value = list.length < PAGE_SIZE
+      if (noMore.value && scrollContainer) {
+        scrollContainer.maxPageIndex = page
       }
     }
   } catch (e) {
@@ -83,6 +96,14 @@ onBeforeUnmount(() => {
       <div v-if="loadError" class="comics-error">
         <p>{{ loadError.message || '加载失败，请检查网络' }}</p>
         <button @click="retryLoad">重试</button>
+      </div>
+
+      <!-- 已到最后一页 -->
+      <div
+        v-if="noMore && !loading && !loadingMore && !loadError && comics.length > 0"
+        class="comics-end-tip"
+      >
+        — 没有更多了 —
       </div>
 
       <!-- 翻页加载：底部 loading -->

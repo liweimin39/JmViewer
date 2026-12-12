@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { jmApi } from '@/api/JmcomicApi.js'
 import { InfinityScrollContainer } from '@/components/general/InfinityScrollContainer.js'
+import { extractList, extractTotal, PAGE_SIZE } from '@/utils/pagination.js'
 import ComicCard from '@/components/latest/ComicCard.vue'
 import '@/styles/search.css'
 
@@ -21,6 +22,8 @@ const currentModeIndex = ref(0)
 const comics = ref([])
 const loading = ref(false)
 const loadError = ref(null)
+// 是否已到最后一页（依据接口 total 计算）
+const noMore = ref(false)
 
 let scrollContainer = null
 
@@ -41,16 +44,29 @@ async function loadContent(page, signal = null) {
       }
     }
 
-    const list = await jmApi.getSearchResults(
+    const data = await jmApi.getSearchResults(
       searchQuery.value,
       page,
       modes[currentModeIndex.value].value,
       signal,
     )
-    if (list && Array.isArray(list.content)) {
-      comics.value = comics.value.concat(list.content)
-      if (list.total !== undefined && scrollContainer) {
-        scrollContainer.maxPageIndex = Math.ceil(list.total / 80)
+    const list = extractList(data)
+    const total = extractTotal(data)
+    if (list.length > 0) {
+      comics.value = comics.value.concat(list)
+    }
+    // 优先用接口总数判断是否还有下一页，缺少总数时按整页条数兜底
+    if (total !== null) {
+      const maxPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
+      if (scrollContainer) {
+        scrollContainer.maxPageIndex = maxPage
+      }
+      noMore.value = page >= maxPage
+    } else {
+      noMore.value = list.length < PAGE_SIZE
+      // 不足一页说明已到末尾，直接停掉后续请求
+      if (noMore.value && scrollContainer) {
+        scrollContainer.maxPageIndex = page
       }
     }
   } catch (e) {
@@ -71,6 +87,7 @@ function initPage() {
   comics.value = []
   loading.value = false
   loadError.value = null
+  noMore.value = false
 
   if (!searchQuery.value) return
 
@@ -88,6 +105,7 @@ function research() {
   if (!scrollContainer) return
   comics.value = []
   loadError.value = null
+  noMore.value = false
   scrollContainer.maxPageIndex = 10000
   scrollContainer.loadFirst()
 }
@@ -133,6 +151,12 @@ watch(searchQuery, () => {
         <ComicCard v-for="c in comics" :key="c.id" :comic="c" />
       </div>
       <div v-if="loading && comics.length === 0" class="loading-icon"></div>
+      <div
+        v-if="noMore && !loading && !loadError && comics.length > 0"
+        class="comics-end-tip"
+      >
+        — 没有更多了 —
+      </div>
       <div v-if="loadError" class="comics-error">
         <p>{{ loadError.message || '搜索失败，请检查网络' }}</p>
         <button @click="retryLoad">重试</button>

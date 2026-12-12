@@ -4,6 +4,7 @@ import { jmApi } from '@/api/JmcomicApi.js'
 import { userApi } from '@/api/UserApi.js'
 import { useUser } from '@/composables/useUser.js'
 import { localDB } from '@/utils/localDB.js'
+import { extractList, extractTotal, ACCOUNT_PAGE_SIZE } from '@/utils/pagination.js'
 import ComicCard from '@/components/latest/ComicCard.vue'
 import NotificationList from './NotificationList.vue'
 
@@ -21,7 +22,6 @@ const comics = ref([])
 const currentPage = ref(1)
 const totalCount = ref(0)
 const hasMore = ref(false)
-const PAGE_SIZE = 80
 
 const notifType = ref('all')
 const notifList = ref([])
@@ -85,17 +85,19 @@ async function loadFavorites(page = 1) {
 
   try {
     const data = await userApi.getFavoriteList(page)
-    const list = Array.isArray(data?.list) ? data.list : []
+    const list = extractList(data, ['list'])
+    const total = extractTotal(data)
 
     if (page === 1) comics.value = list
     else comics.value = comics.value.concat(list)
 
     currentPage.value = page
-    const total = Number(data?.total ?? list.length)
-    totalCount.value = total
-    hasMore.value = comics.value.length < total
+    totalCount.value = total ?? comics.value.length
+    // 有总数按总数判断，没有则按账号列表每页 20 条兜底
+    hasMore.value =
+      total !== null ? comics.value.length < total : list.length >= ACCOUNT_PAGE_SIZE
 
-    if (page === 1 && data?.total !== undefined) {
+    if (page === 1 && total !== null) {
       updateUserInfo({ album_favorites: total })
     }
   } catch (err) {
@@ -118,20 +120,17 @@ async function loadTracking(page = 1) {
 
   try {
     const data = await userApi.getTrackingList(page)
-    const list = Array.isArray(data?.item) ? data.item : []
+    const list = extractList(data, ['item'])
+    // 追踪接口的总数字段是 totalCnt
+    const total = extractTotal(data)
 
     if (page === 1) comics.value = list
     else comics.value = comics.value.concat(list)
 
     currentPage.value = page
-    const total = Number(data?.total ?? list.length)
-    totalCount.value = total
-
-    if (data?.total !== undefined) {
-      hasMore.value = comics.value.length < total
-    } else {
-      hasMore.value = list.length >= PAGE_SIZE
-    }
+    totalCount.value = total ?? comics.value.length
+    // 有 totalCnt 时按总数判断；缺失时按账号列表每页 20 条兜底
+    hasMore.value = total !== null ? comics.value.length < total : list.length >= ACCOUNT_PAGE_SIZE
   } catch (err) {
     errorMsg.value = err.message || '加载失败'
   } finally {
@@ -153,39 +152,26 @@ async function loadNotifications(page = 1) {
   try {
     const data = await userApi.getNotifications(notifType.value, page)
 
-    let list = [],
-      total = 0,
-      unread = 0
-    if (Array.isArray(data)) {
-      list = data
-      total = data.length
-      unread = data.filter((i) => !i.read && !i.is_read).length
-    } else if (data && Array.isArray(data.list)) {
-      list = data.list
-      total = Number(data.total ?? list.length)
-      unread = data.unread ?? 0
-    } else if (data && Array.isArray(data.data)) {
-      list = data.data
-      total = Number(data.total ?? list.length)
-      unread = data.unread ?? 0
-    }
+    const list = extractList(data, ['list', 'data'])
+    const total = extractTotal(data)
+    // 纯数组时没有 unread 字段，按本条数据自行统计
+    const unread = Array.isArray(data)
+      ? list.filter((i) => !i.read && !i.is_read).length
+      : Number(data?.unread ?? 0) || 0
 
     if (page === 1) {
       notifList.value = list
-      notifTotal.value = total
+      notifTotal.value = total ?? list.length
       notifUnread.value = unread
     } else {
       notifList.value = notifList.value.concat(list)
-      if (unread !== undefined) notifUnread.value = unread
+      notifUnread.value = unread
     }
 
     currentPage.value = page
 
-    if (data?.total !== undefined) {
-      notifHasMore.value = notifList.value.length < total
-    } else {
-      notifHasMore.value = list.length >= PAGE_SIZE
-    }
+    // 通知接口没有总数，且每页条数不确定：以「本页为空」作为到底依据
+    notifHasMore.value = total !== null ? notifList.value.length < total : list.length > 0
   } catch (err) {
     errorMsg.value = err.message || '加载失败'
   } finally {
