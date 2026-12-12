@@ -347,7 +347,9 @@ export class ComicImageLoader {
     errorDiv.className = 'reader-error'
     errorDiv.title = errorMsg || ''
 
-    const text = document.createElement('span')
+    // 用 div 而不是 span：避免命中 .comic-img span 的绝对定位规则，导致文字盖住重试按钮
+    const text = document.createElement('div')
+    text.className = 'reader-error-text'
     text.textContent = '加载失败'
     errorDiv.appendChild(text)
 

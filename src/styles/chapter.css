@@ -341,17 +341,6 @@
 .reader-error-retry:active {
   background: var(--theme-accent-wash);
 }
-.comic-img span {
-  position: absolute;
-  left: calc(50% - 100px);
-  top: calc(50% - 20px);
-  width: 200px;
-  height: 40px;
-  color: var(--theme-text-inverse);
-  text-align: center;
-  line-height: 40px;
-  font-size: 30px;
-}
 .comic-img img {
   display: block;
   width: 100%;
