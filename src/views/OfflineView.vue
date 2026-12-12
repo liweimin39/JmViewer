@@ -6,6 +6,7 @@ import { jmApi } from '@/api/JmcomicApi.js'
 import { offlineDB } from '@/utils/offlineDB.js'
 import { offlineStorage } from '@/utils/offlineStorage.js'
 import { downloadManager, DownloadStatus } from '@/utils/downloadManager.js'
+import { toast, confirmDialog } from '@/utils/feedback.js'
 import '@/styles/offline.css'
 
 const router = useRouter()
@@ -58,20 +59,21 @@ async function openFirstChapter(album) {
   try {
     const chapters = await offlineDB.listChapters(album.id)
     if (!chapters.length) {
-      alert('该漫画没有已下载章节')
+      toast('该漫画没有已下载章节', 'error')
       return
     }
     // 离线阅读走独立页面，不与在线阅读页混用
     router.push({ name: 'offline-chapter', params: { id: chapters[0].id } })
   } catch (e) {
-    alert('打开失败：' + (e?.message || '未知错误'))
+    toast('打开失败：' + (e?.message || '未知错误'), 'error')
   } finally {
     openingId.value = null
   }
 }
 
 async function removeAlbum(album) {
-  if (!confirm(`删除「${album.name}」的全部离线文件？`)) return
+  const ok = await confirmDialog({ message: `删除「${album.name}」的全部离线文件？` })
+  if (!ok) return
 
   try {
     const task = downloadManager
@@ -91,7 +93,7 @@ async function removeAlbum(album) {
 
     await loadAlbums()
   } catch (e) {
-    alert('删除失败：' + (e?.message || '未知错误'))
+    toast('删除失败：' + (e?.message || '未知错误'), 'error')
   }
 }
 

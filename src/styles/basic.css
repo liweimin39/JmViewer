@@ -88,6 +88,47 @@ body {
   color: var(--theme-accent-muted);
 }
 
+/* ============ 组件内轻提示（与全局 Toast 视觉统一） ============ */
+.inline-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 100px;
+  z-index: 10001;
+  max-width: 80vw;
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: var(--theme-menu-bg);
+  color: var(--theme-text-option);
+  border: 1px solid var(--theme-border-soft);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-line;
+  word-break: break-word;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: inline-toast-in 0.18s ease;
+}
+.inline-toast.is-success {
+  color: var(--theme-accent-main);
+  border-color: var(--theme-accent-main);
+}
+.inline-toast.is-error {
+  color: var(--theme-danger);
+  border-color: var(--theme-danger);
+}
+@keyframes inline-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
 /* ============ 侧边抽屉 ============ */
 .mob-nav {
   display: none;
@@ -140,6 +181,56 @@ body {
 .mn-item.active {
   background-color: var(--theme-primary-soft);
   color: var(--theme-accent-soft);
+}
+
+/* 侧边栏账号区 */
+.mn-account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 16px 20px 18px;
+  color: var(--theme-accent-muted);
+  text-decoration: none;
+  border-bottom: 1px solid var(--theme-border-soft);
+  box-sizing: border-box;
+}
+.mn-account.active {
+  color: var(--theme-accent-soft);
+}
+.mn-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--theme-input-bg);
+}
+.mn-avatar-fallback {
+  color: var(--theme-accent-soft);
+  background: var(--theme-primary-soft);
+}
+.mn-account-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+}
+.mn-account-name {
+  max-width: 190px;
+  overflow: hidden;
+  font-size: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mn-account-sub {
+  font-size: 12px;
+  color: var(--theme-text-weak);
 }
 
 /* ============ 图源切换按钮 ============ */

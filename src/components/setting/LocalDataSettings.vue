@@ -222,24 +222,7 @@ onMounted(() => {
   </div>
 
   <Teleport to="body">
-    <div
-      v-if="toast"
-      class="toast-message"
-      :style="{
-        position: 'fixed',
-        bottom: '100px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        background: toast.type === 'error' ? '#dc3545' : '#28a745',
-        color: '#fff',
-        padding: '12px 24px',
-        borderRadius: '8px',
-        fontSize: '16px',
-        zIndex: 1000,
-        boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-        maxWidth: '80%',
-      }"
-    >
+    <div v-if="toast" class="inline-toast" :class="`is-${toast.type}`">
       {{ toast.msg }}
     </div>
   </Teleport>

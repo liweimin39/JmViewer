@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { toast } from '@/utils/feedback.js'
 
 const props = defineProps({
   series: { type: Array, required: true },
@@ -56,7 +57,7 @@ function selectCurrent() {
 function handleConfirm() {
   const selected = props.series.filter((ch) => selectedIds.value.has(ch.id))
   if (selected.length === 0) {
-    alert('请至少选择一个章节')
+    toast('请至少选择一个章节', 'error')
     return
   }
   emit('confirm', selected)

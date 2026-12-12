@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useLocalUser } from '@/composables/useLocalUser.js'
+import { toast, confirmDialog } from '@/utils/feedback.js'
 
 const props = defineProps({
   currentUserId: { type: String, required: true },
@@ -54,11 +55,13 @@ async function handleCreate() {
 
 async function handleDelete(user) {
   if (users.value.length <= 1) {
-    alert('至少保留一个本地账号')
+    toast('至少保留一个本地账号', 'error')
     return
   }
-  if (!confirm(`确定删除账号「${user.username}」吗？\n该账号的所有收藏和浏览历史都会被删除。`))
-    return
+  const ok = await confirmDialog({
+    message: `确定删除账号「${user.username}」吗？\n该账号的所有收藏和浏览历史都会被删除。`,
+  })
+  if (!ok) return
 
   const wasCurrent = user.id === props.currentUserId
   await deleteUser(user.id)

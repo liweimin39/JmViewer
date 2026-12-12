@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { jmApi } from '@/api/JmcomicApi.js'
 import { downloadManager } from '@/utils/downloadManager.js'
+import { toast } from '@/utils/feedback.js'
 import '@/styles/download.css'
 
 const route = useRoute()
@@ -102,7 +103,7 @@ async function startDownload() {
   if (preparing.value) return
   const selected = series.value.filter((ch) => selectedIds.value.has(ch.id))
   if (selected.length === 0) {
-    alert('请至少选择一个章节')
+    toast('请至少选择一个章节', 'error')
     return
   }
 
@@ -115,10 +116,10 @@ async function startDownload() {
     }))
 
     await downloadManager.addTask(album.value, chapterList)
-    alert(`已添加下载任务：${chapterList.length} 章`)
+    toast(`已添加下载任务：${chapterList.length} 章`, 'success')
     router.push('/downloads')
   } catch (e) {
-    alert(e?.message || '添加下载失败')
+    toast(e?.message || '添加下载失败', 'error')
   } finally {
     preparing.value = false
   }

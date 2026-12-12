@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { userApi } from '@/api/UserApi.js'
+import { toast } from '@/utils/feedback.js'
 
 const props = defineProps({
   type: { type: String, required: true },
@@ -35,7 +36,7 @@ function isRead(item) {
 async function handleToggleRead(item) {
   const id = getItemId(item)
   if (!id) {
-    alert('无法操作：该通知缺少 ID')
+    toast('无法操作：该通知缺少 ID', 'error')
     return
   }
   if (markingId.value) return // 防止重复点击
@@ -50,7 +51,7 @@ async function handleToggleRead(item) {
     emit('updated', { id, read: newRead })
   } catch (e) {
     console.error('标记通知失败:', e)
-    alert('操作失败：' + (e?.message || '未知错误'))
+    toast('操作失败：' + (e?.message || '未知错误'), 'error')
   } finally {
     markingId.value = null
   }

@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { localDB } from '@/utils/localDB.js'
 import { jmApi } from '@/api/JmcomicApi.js'
 import ComicCard from '@/components/latest/ComicCard.vue'
+import { toast, confirmDialog } from '@/utils/feedback.js'
 
 const props = defineProps({ user: { type: Object, required: true } })
 const emit = defineEmits(['show-cloud-login'])
@@ -98,7 +99,7 @@ function toggleSelectAllHistory() {
 async function handleDeleteSelectedHistory() {
   const ids = Array.from(selectedHistoryIds.value)
   if (ids.length === 0) return
-  if (!confirm(`确定删除选中的 ${ids.length} 条历史记录？`)) return
+  if (!(await confirmDialog(`确定删除选中的 ${ids.length} 条历史记录？`))) return
 
   try {
     for (const id of ids) {
@@ -108,7 +109,7 @@ async function handleDeleteSelectedHistory() {
     history.value = history.value.filter((h) => !selectedHistoryIds.value.has(h.id))
     exitHistoryEditMode()
   } catch (e) {
-    alert('删除失败：' + (e?.message || '未知错误'))
+    toast('删除失败：' + (e?.message || '未知错误'), 'error')
   }
 }
 

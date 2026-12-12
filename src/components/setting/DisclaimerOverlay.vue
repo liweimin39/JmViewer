@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { App } from '@capacitor/app'
 import { useDisclaimer } from '@/composables/useDisclaimer.js'
+import { toast } from '@/utils/feedback.js'
 
 const StoragePermission = registerPlugin('StoragePermission')
 
@@ -30,7 +31,7 @@ async function refuse() {
 
   // Web 无法由页面关闭应用，提示用户手动关闭
   window.close()
-  alert('请手动关闭应用')
+  toast('请手动关闭应用', 'error')
 }
 
 function agree() {

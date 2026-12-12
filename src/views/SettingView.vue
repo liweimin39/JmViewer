@@ -7,6 +7,7 @@ import { offlineStorage } from '@/utils/offlineStorage.js'
 import { setting } from '@/components/general/Setting.js'
 import { jmApi } from '@/api/JmcomicApi.js'
 import { useDisclaimer } from '@/composables/useDisclaimer.js'
+import { toast, confirmDialog } from '@/utils/feedback.js'
 import '@/styles/setting.css'
 
 const router = useRouter()
@@ -51,10 +52,11 @@ function handleSaveCustom(data) {
   refreshCustomThemes()
 }
 
-function handleDeleteCustom() {
+async function handleDeleteCustom() {
   const current = editingTheme.value
   if (!current) return
-  if (!confirm(`确定删除自定义主题「${current.name}」吗？`)) return
+  const ok = await confirmDialog({ message: `确定删除自定义主题「${current.name}」吗？` })
+  if (!ok) return
   setting.deleteCustomTheme(current.id)
   refreshCustomThemes()
 }
@@ -128,7 +130,10 @@ async function refreshCacheSize() {
 onMounted(refreshCacheSize)
 
 async function handleClearCache() {
-  if (!confirm('确定清理缓存文件吗？将同时清理临时文件与网页缓存的图片')) return
+  const ok = await confirmDialog({
+    message: '确定清理缓存文件吗？将同时清理临时文件与网页缓存的图片',
+  })
+  if (!ok) return
   try {
     const { failed } = await offlineStorage.clearTmp()
     const { supported, cleared } = await offlineStorage.clearImageCache()
@@ -139,10 +144,10 @@ async function handleClearCache() {
     if (cleared) notes.push('网页图片缓存已清理')
     else if (supported) notes.push('网页图片缓存清理失败')
     else notes.push('当前平台无法清理浏览器图片缓存')
-    alert(notes.join('\n'))
+    toast(notes.join('\n'), failed > 0 ? 'error' : 'success')
     refreshCacheSize()
   } catch (e) {
-    alert('清理失败：' + (e?.message || '未知错误'))
+    toast('清理失败：' + (e?.message || '未知错误'), 'error')
   }
 }
 

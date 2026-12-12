@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { logger } from '@/utils/logger.js'
+import { confirmDialog } from '@/utils/feedback.js'
 
 const emit = defineEmits(['close'])
 
@@ -42,7 +43,7 @@ async function handleExport() {
 }
 
 async function handleClear() {
-  if (!confirm('确定清空所有日志吗？')) return
+  if (!(await confirmDialog('确定清空所有日志吗？'))) return
   await logger.clear()
   refresh()
   showToast('日志已清空')
@@ -103,22 +104,7 @@ onBeforeUnmount(() => {
     </div>
 
     <Teleport to="body">
-      <div
-        v-if="toast"
-        :style="{
-          position: 'fixed',
-          bottom: '100px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          background: toast.type === 'error' ? '#dc3545' : '#28a745',
-          color: '#fff',
-          padding: '12px 24px',
-          borderRadius: '8px',
-          fontSize: '15px',
-          zIndex: 10001,
-          boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-        }"
-      >
+      <div v-if="toast" class="inline-toast" :class="`is-${toast.type}`">
         {{ toast.msg }}
       </div>
     </Teleport>

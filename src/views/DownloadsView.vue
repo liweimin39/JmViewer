@@ -5,6 +5,7 @@ import { downloadManager, DownloadStatus } from '@/utils/downloadManager.js'
 import { useStoragePermission } from '@/composables/useStoragePermission.js'
 import DownloadItem from '@/components/download/DownloadItem.vue'
 import StoragePermissionGate from '@/components/download/StoragePermissionGate.vue'
+import { toast, confirmDialog } from '@/utils/feedback.js'
 import '@/styles/download.css'
 
 const tasks = ref([])
@@ -51,7 +52,7 @@ async function handleOpenOutput(taskId) {
   try {
     await downloadManager.openOutput(taskId)
   } catch (e) {
-    alert('操作失败：' + (e?.message || '未知错误'))
+    toast('操作失败：' + (e?.message || '未知错误'), 'error')
   }
 }
 
@@ -60,7 +61,7 @@ async function handleOpenOutput(taskId) {
  * 原生已完成任务：弹窗让用户选择「仅删除记录」或「删除记录和本地文件」
  * Web / 已取消任务：本地文件不归应用管理，只能删除记录
  */
-function handleRemove(taskId) {
+async function handleRemove(taskId) {
   const task = tasks.value.find((t) => t.id === taskId)
   if (!task) return
 
@@ -76,7 +77,7 @@ function handleRemove(taskId) {
     Capacitor.isNativePlatform() && task.status === DownloadStatus.COMPLETED
       ? '删除该下载记录？（本地文件仍保留）'
       : '删除该下载记录？'
-  if (window.confirm(tip)) doRemove(taskId, false)
+  if (await confirmDialog({ message: tip })) await doRemove(taskId, false)
 }
 
 async function doRemove(taskId, deleteFiles) {
@@ -86,7 +87,7 @@ async function doRemove(taskId, deleteFiles) {
     await downloadManager.remove(taskId, { deleteFiles })
     removeTarget.value = null
   } catch (e) {
-    alert('删除失败：' + (e?.message || '未知错误'))
+    toast('删除失败：' + (e?.message || '未知错误'), 'error')
   } finally {
     removing.value = false
   }

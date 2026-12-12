@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { setting } from '@/components/general/Setting.js'
 import { normalizeProxyBase } from '@/api/JmcomicApi.js'
+import { confirmDialog } from '@/utils/feedback.js'
 import '@/styles/setting.css'
 
 const router = useRouter()
@@ -176,8 +177,8 @@ async function handleTest() {
 }
 
 // ---------- 清空 ----------
-function handleClear() {
-  if (!confirm('确定清空代理地址和密钥吗？将同时关闭代理开关。')) return
+async function handleClear() {
+  if (!(await confirmDialog('确定清空代理地址和密钥吗？将同时关闭代理开关。'))) return
   setting.setText('api_proxy_url', '')
   setting.setText('api_proxy_key', '')
   setting.setOption('api_proxy_enabled', 'off')
@@ -310,23 +311,7 @@ function handleClear() {
   </div>
 
   <Teleport to="body">
-    <div
-      v-if="toast"
-      :style="{
-        position: 'fixed',
-        bottom: '100px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        background: toast.type === 'error' ? '#dc3545' : '#28a745',
-        color: '#fff',
-        padding: '12px 24px',
-        borderRadius: '8px',
-        fontSize: '16px',
-        zIndex: 1000,
-        boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-        maxWidth: '80%',
-      }"
-    >
+    <div v-if="toast" class="inline-toast" :class="`is-${toast.type}`">
       {{ toast.msg }}
     </div>
   </Teleport>

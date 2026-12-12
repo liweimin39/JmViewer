@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import NavBar from '@/components/general/NavBar.vue'
 import SwitchServerBtn from '@/components/general/SwitchServerBtn.vue'
 import DisclaimerOverlay from '@/components/setting/DisclaimerOverlay.vue'
+import FeedbackHost from '@/components/general/FeedbackHost.vue'
 import { useBackButton } from '@/composables/useBackButton.js'
 import { useDisclaimer } from '@/composables/useDisclaimer.js'
 
@@ -25,4 +26,5 @@ onMounted(() => {
   </div>
 
   <DisclaimerOverlay />
+  <FeedbackHost />
 </template>

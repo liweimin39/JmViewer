@@ -340,4 +340,17 @@ function goBack() {
   background: var(--theme-accent-main);
   color: var(--theme-text-on-accent);
 }
+
+/* 移动端保持「标签 + 内容」同一行，避免关于页条目被拆成上下两行 */
+@media (max-width: 600px) {
+  .options .option {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .options .option-label {
+    flex-shrink: 0;
+  }
+}
 </style>

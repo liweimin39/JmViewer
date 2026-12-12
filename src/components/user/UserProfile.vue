@@ -5,6 +5,7 @@ import { userApi } from '@/api/UserApi.js'
 import { useUser } from '@/composables/useUser.js'
 import { localDB } from '@/utils/localDB.js'
 import { extractList, extractTotal, ACCOUNT_PAGE_SIZE } from '@/utils/pagination.js'
+import { toast, confirmDialog } from '@/utils/feedback.js'
 import ComicCard from '@/components/latest/ComicCard.vue'
 import NotificationList from './NotificationList.vue'
 
@@ -240,7 +241,7 @@ function toggleSelectAllHistory() {
 async function handleDeleteSelectedHistory() {
   const ids = Array.from(selectedHistoryIds.value)
   if (ids.length === 0) return
-  if (!confirm(`确定删除选中的 ${ids.length} 条历史记录？`)) return
+  if (!(await confirmDialog(`确定删除选中的 ${ids.length} 条历史记录？`))) return
 
   const userId = cloudUserId.value
   if (!userId) return
@@ -253,7 +254,7 @@ async function handleDeleteSelectedHistory() {
     historyList.value = historyList.value.filter((h) => !selectedHistoryIds.value.has(h.id))
     exitHistoryEditMode()
   } catch (e) {
-    alert('删除失败：' + (e?.message || '未知错误'))
+    toast('删除失败：' + (e?.message || '未知错误'), 'error')
   }
 }
 
@@ -359,9 +360,9 @@ function formatTime(iso) {
 }
 
 // ---------- 登出 ----------
-function handleLogout() {
+async function handleLogout() {
   if (isLoggingOut.value) return
-  if (!confirm('确定要退出登录吗？')) return
+  if (!(await confirmDialog('确定要退出登录吗？'))) return
 
   isLoggingOut.value = true
 
