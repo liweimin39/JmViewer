@@ -8,10 +8,34 @@ Copyright (c) 2026 liweimin39
 上游代码版权归原作者所有。
 
 授权情况：
-- 原作者于 2026-12-12 通过邮件确认：可基于其项目修改并发布，但不得用于商业用途。
-  本项目不向用户收取任何费用，也不开放付费功能或赞助入口。
-- 上游仓库未提供 LICENSE 文件，本项目的 MIT 许可不适用于上游代码；
-  上游代码的使用范围以双方邮件确认为准。
-- 如涉及商业用途，需另行取得原作者同意。
+- 上游项目 Jmcomic-webUI 自 2026-12-13 起采用 MIT 许可，版权声明：Copyright (c) 2026 zhangronghua。
+  本项目按其条款使用上游代码，并在所有副本中保留该版权与许可声明。
+- 作者此前于 2026-12-12 邮件回复「不要商用就好」。现行许可以 MIT 为准，本项目仍选择对用户免费提供，
+  不设置付费功能。如后续涉及收费，会先与作者沟通。
+- 本项目由 liweimin39 原创的代码与文档同样采用 MIT 许可。
+
+上游 MIT 许可全文：
+
+MIT License
+
+Copyright (c) 2026 zhangronghua
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 第三方依赖（Vue、Vite、Capacitor、JSZip 等）分别遵循其自身许可，详见各依赖包内的许可声明。

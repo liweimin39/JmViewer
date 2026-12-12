@@ -4,8 +4,7 @@ Copyright (c) 2026 liweimin39
 
 本许可仅适用于本仓库中由 liweimin39 原创的代码、文档与素材。
 本仓库包含源自 Jmcomic-webUI（https://github.com/zrhcdy/Jmcomic-webUI）的部分代码，
-其版权归原作者 zhangronghua（zrhcdy）所有，依据作者 2026-12-11 的书面（邮件）同意在本项目中使用，
-不适用本许可。详见 NOTICE。
+其版权归原作者 zhangronghua（zrhcdy）所有，同样采用 MIT 许可。详见 NOTICE。
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

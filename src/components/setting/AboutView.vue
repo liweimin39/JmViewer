@@ -163,18 +163,18 @@ function goBack() {
       <div class="option">
         <span class="option-label">开源许可：</span>
         <button type="button" class="option-doc-btn" @click="openDoc('license')">
-          MIT（本项目原创代码）
+          MIT（本项目与上游）
         </button>
       </div>
 
       <div class="option">
-        <span class="option-label">上游授权：</span>
+        <span class="option-label">上游许可：</span>
         <button type="button" class="option-doc-btn" @click="openDoc('notice')">
           查看 NOTICE
         </button>
         <p class="about-text">
-          本项目基于 Jmcomic-webUI 修改，原作者已于 2026-12-11
-          邮件同意用于非商业用途并保留署名与链接；上游代码版权归原作者，不适用 MIT 许可。
+          本项目基于 Jmcomic-webUI 修改，上游自 2026-12-13 起采用 MIT
+          许可（Copyright (c) 2026 zhangronghua），本项目保留其版权与许可声明。
         </p>
       </div>
 
