@@ -163,7 +163,7 @@ function goBack() {
       <div class="option">
         <span class="option-label">开源许可：</span>
         <button type="button" class="option-doc-btn" @click="openDoc('license')">
-          MIT（本项目与上游）
+          MIT
         </button>
       </div>
 
