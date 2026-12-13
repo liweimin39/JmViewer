@@ -64,6 +64,7 @@ src/
 │   │                        CommentList · EvaluationBar · ActionButtons · RecommendedComics
 │   ├── download/            DownloadItem · ChapterSelector · StoragePermissionGate
 │   ├── general/             NavBar · Carousel · LazyLoader · Queue · Setting.js
+│   │                        SwitchServerBtn · ServerSpeedTester
 │   ├── index/ latest/       首页与卡片
 │   ├── setting/             SettingView 子组件：AboutView · LocalDataSettings · ReaderSettings · ApiProxySettings · DisclaimerOverlay
 │   └── user/                用户中心组件
@@ -92,6 +93,7 @@ src/
 | 加解密 | `src/api/Crypto.js` |
 | 图片切片解密 | `src/components/chapter/ImageCutter.js` |
 | 阅读图片加载 / 并发 | `src/components/chapter/ComicImageLoader.js` |
+| 图源测速 | `src/components/general/ServerSpeedTester.js`、`SwitchServerBtn.vue` |
 | 下载队列 / 断点续传 | `src/utils/downloadManager.js` |
 | 文件路径 / 目录规则 | `src/utils/offlineStorage.js` |
 | 离线元数据 | `src/utils/offlineDB.js` |
@@ -170,12 +172,14 @@ src/
 [ChapterView.vue](../src/views/ChapterView.vue) 固定 `Promise.all([getComicAlbum, getComicChapter])`，写阅读历史后渲染：
 
 - [ComicContent.vue](../src/components/chapter/ComicContent.vue)：每批 15 张、间隔 80ms 依次 `loader.addImgCr`，`props.chapter.id` 变化时重建。
-- [ComicImageLoader.js](../src/components/chapter/ComicImageLoader.js)：图片加载 observer（`rootMargin: 300px`）+ 进度 observer（`threshold: 0.01`）；`Queue` 控制并发。
+- [ComicImageLoader.js](../src/components/chapter/ComicImageLoader.js)：图片加载 observer（`rootMargin` 取设置项 `root_margin`，默认 200px）+ 进度 observer（`threshold: 0.01`）；`Queue` 控制并发。图片加载完成后按 `naturalWidth/naturalHeight` 与容器宽度固定高度并过渡展开，`transitionend` 后交还自适应，避免长章节滚动时页面跳动。
 - 单图加载按设置项 `img_load_mode`：
   - `direct`（默认）：`new Image()` + `crossOrigin='anonymous'` → 解密 → `canvas.toDataURL('image/png')`；
   - `blob`：`fetch` → Blob → objectURL → 解密 → `canvas.toBlob` → objectURL。
-  - 失败均降级显示原图。切换后重新进入章节生效。
+  - 失败均降级显示原图，重试时轮换图源（最多 5 次）。切换加载方式后重新进入章节生效。
 - `destroy()` 断开两个 observer、清空队列并 `revokeObjectURL`。
+- **章节切换**：`props.chapter.id` 变化时 `teardown(keepReader)` 保留全屏状态、重建图片节点（key 含章节 id）并回到第一张图；`ChapterView` / `OfflineChapterView` 加载期间不清空旧数据，配合 `switching` 属性显示「加载中」浮层，实现全屏连续阅读。
+- **章节导航**：`ComicContent` 依据 `chapter.series` 的相邻项提供「上一章 / 返回顶部 / 下一章」，全屏底栏与普通模式图片末尾各一处；普通模式点击「返回顶部」滚动页面回第一张图，全屏模式滚容器。离线页通过 `routePrefix="/offline/chapter/"` 留在离线路由。
 
 ### 6.2 离线
 
@@ -185,6 +189,16 @@ src/
 - 图片由 `ComicImageLoader` 走 `getUri` + `convertFileSrc` 直读本地已解密文件，不二次解密。
 - 不渲染评论 / 评分 / 推荐；不写阅读历史。
 - 进入时给 `.root` 追加 `page-chapter` 类（离开移除），以复用在线页整套布局与字号。
+
+### 6.3 首页推荐分区「查看更多」
+
+[RecommendationsSection.vue](../src/components/index/RecommendationsSection.vue) 在标题行右侧按 `section.type` 分流：
+
+- `promote`：跳 `/promote-section/:id`，[PromoteSectionView.vue](../src/views/PromoteSectionView.vue) 基于 `/promote_list?id=&page=` 无限滚动；
+  接口页码从 0 开始、滚动容器页码从 1 开始，请求时 `page - 1`，累计条数达到 `total` 后显示「没有更多了」。
+- `category_id` / `not_in_category_id`：跳 `/categories?cid=&slug=`，[CategoriesView.vue](../src/views/CategoriesView.vue) 进入时预选分类；
+  `cid` 为空视为未提供，`slug` 同时匹配分类的 `slug` 与中文 `name`（promote 接口的 `slug` 字段存的是中文名）。
+- `library` / `novels`：不显示入口。
 
 ---
 
@@ -198,7 +212,7 @@ src/
 
 1. `init()`：初始化目录 → 清 Tmp → 载入任务（SQLite 优先，失败回退 `download-tasks.json`）→ 修正中断任务 → 调度 → 后台补存历史封面 → 后台校验已完成任务完整性（图片缺失则降级为暂停，可继续补全）。
 2. `addTask(album, chapters)`：同专辑已有进行中任务则拒绝；写 `albums` 记录并保存封面。
-3. `_runTask()`：按章节串行。已完整下载的章节（SQLite 有记录且文件齐全）直接跳过；其余章节请求 chapter 接口拿 `images`（空列表自动重试，仍为空则失败，不静默跳过），再逐图下载，每章完成后写 `chapters` + `images`。
+3. `_runTask()`：按章节串行。已完整下载的章节（SQLite 有记录且文件齐全）直接跳过；其余章节请求 chapter 接口拿 `images`（空列表自动重试最多 6 次、间隔 1.5s，仍为空则失败，不静默跳过），再逐图下载，每章完成后写 `chapters` + `images`。
 4. `_downloadChapter()`：目标文件存在且 > 100 字节则跳过（断点续传）；`fetch` → 必要时解密 → 原子写入（`.tmp` 后 rename，避免半截文件被误判完成）。
 5. 完成前逐张核对本次期望的图片是否都已完整落盘，缺失则报错重试，避免任务假完成。
 6. 完成：原生端不打包，统计目录大小，`outputPath = Comics/{albumId}`；Web 端走 `zipHelper` 打包。
@@ -270,7 +284,7 @@ iOS（`Directory.Documents`，文件 App 可见）：同结构，无 `JmViewer/`
 | 键 | 取值 |
 |---|---|
 | `using_imgserver_index` | `"0"` ~ `"5"`（图片 CDN 索引） |
-| `app_theme` | 7 套主题之一（pink/blue/green/purple/gray/dark/orange），写入 `<html>` 的 `{theme}-theme` 类 |
+| `app_theme` | 8 套主题之一（pink/blue/green/purple/gray/dark/orange/deep-orange），另支持 `custom:{id}` 自定义主题，写入 `<html>` 的 `{theme}-theme` 类 |
 | `img_load_mode` | `direct` / `blob` |
 | `root_margin` | 图片懒加载 `IntersectionObserver` 的 `rootMargin`，默认 `200px` |
 | `reader_image_width` | 全屏阅读图片宽度百分比，`50` ~ `100`，默认 `100` |
@@ -284,6 +298,12 @@ iOS（`Directory.Documents`，文件 App 可见）：同结构，无 `JmViewer/`
 
 阅读相关的 4 项在独立页面 [ReaderSettings.vue](../src/components/setting/ReaderSettings.vue)（路由 `setting-reader`），设置首页只保留入口。
 API 代理在独立页面 [ApiProxySettings.vue](../src/components/setting/ApiProxySettings.vue)（路由 `setting-api-proxy`）。
+
+设置首页按「阅读与显示 / 网络与数据 / 其他」三组排列，组内按使用频率排序；分组标题样式为 `setting.css` 的 `.setting-group-title`。
+
+图源切换浮窗 [SwitchServerBtn.vue](../src/components/general/SwitchServerBtn.vue) 顶部提供「快捷测速」：
+[ServerSpeedTester.js](../src/components/general/ServerSpeedTester.js) 并行请求全部图源上的同一张测试图（`1479091 / 00001.webp`，用 `<img>` 规避 CORS 误判，单源 8s 超时），
+逐源显示耗时并自动把 `using_imgserver_index` 切到最快图源；代理模式下测的是经代理访问各 `s` 图源的耗时。
 
 主题变量定义在 [theme.css](../src/styles/theme.css)：`:root` 为默认粉色，其余主题以 `.{theme}-theme` 覆盖同名 CSS 变量。
 
@@ -349,13 +369,11 @@ Android 签名 secrets：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`
 
 | 问题 | 说明 |
 |---|---|
-| `jmApi.init()` 被调用两次 | 构造函数内一次（未 await）+ `main.js` 一次，启动重复请求服务器列表 |
-| `retryFetch` 不校验 `resp.ok` | HTTP 500/404 被当作成功，随后解析失败且不换域名 |
-| 服务器索引 `servers[4 - i]` 硬编码 | 服务器不足 5 个时可能拼出 `undefined` 域名 |
 | `needsDecrypt` / `getDecodedName` 重复实现 | `downloadManager` 与 `zipHelper` 各有一份，建议抽公共模块 |
 | `localDB.init()` 含破坏性迁移 | `cleanedV2` 标记存在时会清空 users/favorites/history，改动需保留语义 |
 | 离线功能仅原生可用 | Web 端 SQLite 不可用，离线库显示「仅客户端可用」 |
 | 离线阅读不写历史 | 离线页刻意不记录阅读历史 |
+| 图源测速依赖固定测试图 | 测试图为 `1479091 / 00001.webp`，个别图源缺该图时会显示「失败」，属正常结果 |
 
 ---
 
@@ -365,3 +383,12 @@ Android 签名 secrets：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`
 - **构建/同步后功能没生效**：先 `npm run build` 再 `npx cap sync <platform>`，原生改动需重新安装。
 - **日志文件异常增大**：排查是否有循环写入（写日志失败又触发新日志）或打印了完整接口响应。
 - **图片显示乱码**：确认调用解密时传的是章节 ID，且 `.gif` 未参与解密。
+
+---
+
+## 17. 文档归档约定
+
+- 每次功能改动或问题修复，在 `doc/archives/` 新增 `YYYY-MM-DD-<简短英文主题>.md`。
+- 归档固定四段：`背景`（为什么改）、`变更文件`（列出路径）、`具体改动`（实现要点）、`验证`（构建 / 行为验证结果）。
+- 跨模块的大改动（如与上游对比后的优化）额外写「对比摘要」，但不复制聊天记录与完整代码。
+- 面向使用者的功能变化同步更新根目录 `README.md`；面向维护者的实现细节更新本文件。
