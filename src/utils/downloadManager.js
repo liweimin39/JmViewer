@@ -16,7 +16,7 @@ const IMAGE_TIMEOUT_MS = 20000
 const IMAGE_ATTEMPTS = 3
 
 // 章节接口重试（拿到空图片列表时重试，避免静默跳过导致任务假完成）
-const CHAPTER_API_ATTEMPTS = 3
+const CHAPTER_API_ATTEMPTS = 6
 const CHAPTER_API_DELAY_MS = 1500
 
 const SIGNAL_CANCEL = '__CANCEL__'

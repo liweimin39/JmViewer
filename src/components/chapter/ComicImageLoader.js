@@ -133,6 +133,7 @@ export class ComicImageLoader {
         clearTimeout(timeoutId)
         container.innerHTML = ''
         container.appendChild(img)
+        this.#animateHeight(container, img)
         this.#finalizeLoad(container)
       }
 
@@ -200,6 +201,7 @@ export class ComicImageLoader {
           resultImg.src = dataUrl
           resultImg.onload = () => {
             container.appendChild(resultImg)
+            this.#animateHeight(container, resultImg)
             this.#finalizeLoad(container)
           }
           resultImg.onerror = () => {
@@ -213,6 +215,7 @@ export class ComicImageLoader {
       } else {
         img.style.cssText = IMG_STYLE + 'opacity:1;'
         container.appendChild(img)
+        this.#animateHeight(container, img)
         this.#finalizeLoad(container)
       }
     } catch (error) {
@@ -224,6 +227,7 @@ export class ComicImageLoader {
   #appendOriginal(container, img) {
     img.style.cssText = IMG_STYLE
     container.appendChild(img)
+    this.#animateHeight(container, img)
     this.#finalizeLoad(container)
   }
 
@@ -330,6 +334,7 @@ export class ComicImageLoader {
       img.onload = () => {
         container.innerHTML = ''
         container.appendChild(img)
+        this.#animateHeight(container, img)
         this.#finalizeLoad(container)
         resolve()
       }
@@ -341,8 +346,26 @@ export class ComicImageLoader {
     })
   }
 
-  #handleLoadError(container, errorMsg) {
-    container.innerHTML = ''
+  /** 按图片宽高比固定容器高度并做过渡，避免加载完成瞬间撑开页面 */
+  #animateHeight(container, img) {
+    const nw = img.naturalWidth
+    const nh = img.naturalHeight
+    const width = container.clientWidth
+    if (!nw || !nh || !width) return
+    const height = Math.round((width * nh) / nw)
+    if (height <= 40) return
+    container.style.height = height + 'px'
+    const done = () => {
+      container.removeEventListener('transitionend', done)
+      // 过渡结束后交还高度自适应，窗口缩放时能重新计算
+      container.style.height = ''
+    }
+    container.addEventListener('transitionend', done)
+    // 兜底：高度无变化时不会触发 transitionend
+    setTimeout(done, 400)
+  }
+
+  #handleLoadError(container, errorMsg) {    container.innerHTML = ''
     const errorDiv = document.createElement('div')
     errorDiv.className = 'reader-error'
     errorDiv.title = errorMsg || ''
