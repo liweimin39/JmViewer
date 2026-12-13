@@ -51,17 +51,21 @@ function goChapter(item) {
   router.push(`${props.routePrefix}${item.id}`)
 }
 
-/** 全屏阅读中回到本章第一张图 */
+/** 回到本章第一张图：全屏模式滚容器，普通模式滚页面 */
 function backToTop() {
   const el = imgCrRef.value
   if (!el) return
-  if (isHorizontal.value) {
-    el.scrollTo({ left: 0, behavior: 'smooth' })
-  } else {
-    el.scrollTo({ top: 0, behavior: 'smooth' })
+  if (isReaderMode.value) {
+    if (isHorizontal.value) {
+      el.scrollTo({ left: 0, behavior: 'smooth' })
+    } else {
+      el.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+    readerIndex.value = 0
+    if (progress) progress.setProgress(0)
+    return
   }
-  readerIndex.value = 0
-  if (progress) progress.setProgress(0)
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 const readerPercent = computed(() => {
@@ -274,6 +278,17 @@ defineExpose({ enterReader })
           {{ path }}
         </div>
       </div>
+    </div>
+
+    <!-- 普通阅读模式：章节图片末尾的导航 -->
+    <div v-if="!isReaderMode" class="chapter-nav-cr">
+      <button class="chapter-nav-btn" :disabled="!prevChapter" @click="goChapter(prevChapter)">
+        上一章
+      </button>
+      <button class="chapter-nav-btn" @click="backToTop">返回顶部</button>
+      <button class="chapter-nav-btn" :disabled="!nextChapter" @click="goChapter(nextChapter)">
+        下一章
+      </button>
     </div>
   </div>
 
