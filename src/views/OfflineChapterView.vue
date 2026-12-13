@@ -39,8 +39,6 @@ function removeRootClass() {
 async function loadOffline() {
   loading.value = true
   errorMsg.value = ''
-  album.value = null
-  chapter.value = null
   try {
     const data = await offlineDB.getOfflineChapter(chapterId.value)
     if (!data) {
@@ -81,7 +79,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="loading" class="chapter-page-loading">
+  <div v-if="loading && !chapter" class="chapter-page-loading">
     <div class="loading-icon"></div>
   </div>
 
@@ -108,7 +106,12 @@ onBeforeUnmount(() => {
           route-prefix="/offline/chapter/"
         />
 
-        <ComicContent ref="comicContentRef" :chapter="chapter" />
+        <ComicContent
+          ref="comicContentRef"
+          :chapter="chapter"
+          :switching="loading"
+          route-prefix="/offline/chapter/"
+        />
       </div>
 
       <div class="body-right">

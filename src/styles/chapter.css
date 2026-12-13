@@ -1012,6 +1012,69 @@
   height: 22px;
 }
 
+/* 底栏章节导航：上一章 / 返回顶部 / 下一章 */
+.reader-chapter-nav {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-right: 12px;
+}
+.reader-chapter-btn {
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  border-radius: 4px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.reader-chapter-btn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+.reader-chapter-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media screen and (max-width: 600px) {
+  .reader-chapter-nav {
+    margin-right: 8px;
+  }
+  .reader-chapter-btn {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .reader-progress-text {
+    min-width: 48px;
+    margin-left: 8px;
+  }
+}
+
+/* 章节切换加载提示（全屏阅读中保留旧内容展示） */
+.reader-switching {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 120px;
+  height: 120px;
+  z-index: 215;
+  background-color: rgba(0, 0, 0, 0.65);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.reader-switching span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  text-align: center;
+  font-size: 12px;
+  color: #ffffff;
+}
+
 /* 阅读内设置面板 */
 .reader-settings-panel {
   position: fixed;

@@ -1,12 +1,19 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ComicImageLoader } from './ComicImageLoader.js'
 import { ComicReadingProgress } from './ComicReadingProgress.js'
 import { setting } from '@/components/general/Setting.js'
 
 const props = defineProps({
   chapter: { type: Object, required: true },
+  // 在线页默认 /chapter/，离线页传 /offline/chapter/
+  routePrefix: { type: String, default: '/chapter/' },
+  // 切换章节加载中（保留旧内容展示）
+  switching: { type: Boolean, default: false },
 })
+
+const router = useRouter()
 
 const imgCrRef = ref(null)
 const progressRef = ref(null)
@@ -25,6 +32,37 @@ const showReaderSettings = ref(false)
 const readerIndex = ref(0)
 
 const totalImages = computed(() => props.chapter.images.length)
+
+// 章节切换：按章节列表顺序取相邻章节
+const chapterList = computed(() => (Array.isArray(props.chapter.series) ? props.chapter.series : []))
+const currentChapterIdx = computed(() =>
+  chapterList.value.findIndex((c) => String(c.id) === String(props.chapter.id)),
+)
+const prevChapter = computed(() =>
+  currentChapterIdx.value > 0 ? chapterList.value[currentChapterIdx.value - 1] : null,
+)
+const nextChapter = computed(() => {
+  const idx = currentChapterIdx.value
+  return idx >= 0 && idx < chapterList.value.length - 1 ? chapterList.value[idx + 1] : null
+})
+
+function goChapter(item) {
+  if (!item) return
+  router.push(`${props.routePrefix}${item.id}`)
+}
+
+/** 全屏阅读中回到本章第一张图 */
+function backToTop() {
+  const el = imgCrRef.value
+  if (!el) return
+  if (isHorizontal.value) {
+    el.scrollTo({ left: 0, behavior: 'smooth' })
+  } else {
+    el.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  readerIndex.value = 0
+  if (progress) progress.setProgress(0)
+}
 
 const readerPercent = computed(() => {
   const max = Math.max(totalImages.value - 1, 1)
@@ -74,8 +112,9 @@ async function setup() {
   }
 }
 
-async function teardown() {
-  exitReader()
+async function teardown(keepReader = false) {
+  // 章节切换时保留全屏阅读状态，实现连续阅读
+  if (!keepReader) exitReader()
   if (loader) {
     loader.destroy()
     loader = null
@@ -104,9 +143,19 @@ onBeforeUnmount(() => {
 watch(
   () => props.chapter.id,
   async () => {
-    await teardown()
+    const keepReader = isReaderMode.value
+    await teardown(keepReader)
     await nextTick()
+    // 新章节从第一张图开始
+    const el = imgCrRef.value
+    if (el) {
+      el.scrollTop = 0
+      el.scrollLeft = 0
+    }
     setup()
+    if (keepReader && isHorizontal.value) {
+      nextTick(applyHorizontalPosition)
+    }
   },
 )
 
@@ -215,7 +264,7 @@ defineExpose({ enterReader })
     >
       <div
         v-for="(path, i) in chapter.images"
-        :key="i"
+        :key="`${chapter.id}-${i}`"
         class="comic-img"
         :data-path="path"
         :data-index="i"
@@ -245,6 +294,11 @@ defineExpose({ enterReader })
 
   <!-- 全屏阅读模式浮层 -->
   <Teleport v-if="isReaderMode" to="body">
+    <div v-if="switching" class="reader-switching">
+      <div class="loading-icon"></div>
+      <span>加载中…</span>
+    </div>
+
     <div class="reader-exit-btn" @click="exitReader">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
         <path
@@ -255,6 +309,15 @@ defineExpose({ enterReader })
     </div>
 
     <div class="reader-bottom-bar">
+      <div class="reader-chapter-nav">
+        <button class="reader-chapter-btn" :disabled="!prevChapter" @click="goChapter(prevChapter)">
+          上一章
+        </button>
+        <button class="reader-chapter-btn" @click="backToTop">返回顶部</button>
+        <button class="reader-chapter-btn" :disabled="!nextChapter" @click="goChapter(nextChapter)">
+          下一章
+        </button>
+      </div>
       <div class="reader-progress-cr">
         <div class="reader-progress-track">
           <div class="reader-progress-fill" :style="{ width: readerPercent + '%' }"></div>

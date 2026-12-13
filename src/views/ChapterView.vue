@@ -105,8 +105,6 @@ function removeRootClass() {
 async function loadAll() {
   loading.value = true
   errorMsg.value = ''
-  album.value = null
-  chapter.value = null
   try {
     // 在线阅读页只用在线数据；已下载内容走 /offline/chapter/:id
     const [a, c] = await Promise.all([
@@ -183,7 +181,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="loading" class="chapter-page-loading">
+  <div v-if="loading && !chapter" class="chapter-page-loading">
     <div class="loading-icon"></div>
   </div>
   <div v-else-if="errorMsg" class="chapter-page-error">{{ errorMsg }}</div>
@@ -211,7 +209,11 @@ onBeforeUnmount(() => {
           @download="onDownloadChapter"
         />
 
-        <ComicContent ref="comicContentRef" :chapter="chapter" />
+        <ComicContent
+          ref="comicContentRef"
+          :chapter="chapter"
+          :switching="loading"
+        />
       </div>
 
       <div class="body-right">
