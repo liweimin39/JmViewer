@@ -905,50 +905,48 @@
   background-color: rgba(0, 0, 0, 0.3);
 }
 
-/* 普通阅读模式：章节图片末尾导航 */
+/* 普通阅读模式：章节图片末尾导航（卡片式底栏，与页面板块风格一致） */
 .chapter-nav-cr {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
-  padding: 28px 0 16px;
-}
-.chapter-nav-cr .chapter-nav-btn + .chapter-nav-btn {
-  margin-left: 12px;
+  margin-top: 10px;
+  padding: 12px 20px;
+  background-color: var(--theme-card-bg);
 }
 .chapter-nav-btn {
-  min-width: 104px;
-  height: 38px;
-  padding: 0 18px;
-  border: 1px solid var(--theme-primary-soft);
-  border-radius: 19px;
-  background-color: var(--theme-card-bg);
-  color: var(--theme-text-body);
-  font-size: 14px;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: var(--theme-text-heading);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .chapter-nav-btn:hover:not(:disabled) {
-  border-color: var(--theme-accent-main);
-  background-color: var(--theme-accent-wash);
   color: var(--theme-accent-main);
 }
 .chapter-nav-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default;
+}
+/* 中间的返回顶部弱化一档，突出前后翻章 */
+.chapter-nav-cr .chapter-nav-btn:nth-child(2) {
+  color: var(--theme-text-body);
+}
+.chapter-nav-arrow {
+  margin: 0 2px;
+  font-size: 15px;
 }
 @media screen and (max-width: 600px) {
   .chapter-nav-cr {
-    padding: 20px 12px 12px;
-  }
-  .chapter-nav-cr .chapter-nav-btn + .chapter-nav-btn {
-    margin-left: 10px;
+    padding: 10px 14px;
   }
   .chapter-nav-btn {
-    min-width: 0;
-    flex: 1;
-    max-width: 130px;
-    padding: 0 10px;
-    font-size: 13px;
+    font-size: 14px;
   }
 }
 

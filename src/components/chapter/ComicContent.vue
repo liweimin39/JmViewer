@@ -283,11 +283,13 @@ defineExpose({ enterReader })
     <!-- 普通阅读模式：章节图片末尾的导航 -->
     <div v-if="!isReaderMode" class="chapter-nav-cr">
       <button class="chapter-nav-btn" :disabled="!prevChapter" @click="goChapter(prevChapter)">
-        上一章
+        <span class="chapter-nav-arrow">‹</span>上一章
       </button>
-      <button class="chapter-nav-btn" @click="backToTop">返回顶部</button>
+      <button class="chapter-nav-btn" @click="backToTop">
+        <span class="chapter-nav-arrow">↑</span>返回顶部
+      </button>
       <button class="chapter-nav-btn" :disabled="!nextChapter" @click="goChapter(nextChapter)">
-        下一章
+        下一章<span class="chapter-nav-arrow">›</span>
       </button>
     </div>
   </div>
