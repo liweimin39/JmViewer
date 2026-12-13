@@ -15,9 +15,9 @@ coverage
 *.local
 .trae
 Jmcomic-webUI
-doc/archives
 .trae-html-share-packages
 .screenshots
+ai-usage
 
 # Editor directories and files
 .vscode/*
