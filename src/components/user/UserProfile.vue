@@ -314,6 +314,15 @@ function switchTab(tab) {
   else if (tab === 'history') loadHistory()
 }
 
+function reloadCurrent() {
+  if (loading.value) return
+
+  if (currentTab.value === 'favorites') loadFavorites(1)
+  else if (currentTab.value === 'tracking') loadTracking(1)
+  else if (currentTab.value === 'notifications') loadNotifications(1)
+  else if (currentTab.value === 'history') loadHistory()
+}
+
 function onNotifTypeChange(type) {
   if (notifType.value === type) return
   notifType.value = type
@@ -517,6 +526,7 @@ onBeforeUnmount(() => {
 
       <div v-else-if="errorMsg" class="list-error-container">
         <p class="list-error-text">{{ errorMsg }}</p>
+        <button class="list-error-retry" @click="reloadCurrent">重新加载</button>
       </div>
 
       <NotificationList

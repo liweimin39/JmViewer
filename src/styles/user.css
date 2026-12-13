@@ -466,6 +466,23 @@ button:disabled {
   font-size: 14px;
   color: var(--theme-danger);
 }
+.list-error-retry {
+  margin-top: 16px;
+  padding: 8px 22px;
+  background: var(--theme-accent-main);
+  color: var(--theme-text-inverse);
+  border: none;
+  border-radius: 5px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.list-error-retry:hover {
+  background: var(--theme-accent-strong);
+}
+.list-error-retry:active {
+  transform: scale(0.98);
+}
 
 .list-empty-container {
   display: flex;
