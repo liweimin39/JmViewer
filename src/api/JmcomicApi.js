@@ -587,6 +587,23 @@ class JmcomicApi {
     }
     return `https://${this.imgServers[serverIndex]}/media/photos/${id}/${pathName}`
   }
+
+  /**
+   * 指定图源索引获取章节图片URL（测速用，不受当前选中图源影响）
+   * @param {number|string} serverIndex - 图源索引
+   * @param {string|number} id - 章节ID
+   * @param {string} pathName - 图片路径名
+   * @returns {string} 完整的章节图片URL
+   */
+  getChapterImageURLByServer(serverIndex, id, pathName) {
+    const total = this.imgServers.length
+    let index = Math.floor(Number(serverIndex) || 0) % total
+    if (index < 0) index += total
+    if (this.proxyEnabled) {
+      return this.#proxyMediaURL(`/media/photos/${id}/${pathName}`, index)
+    }
+    return `https://${this.imgServers[index]}/media/photos/${id}/${pathName}`
+  }
 }
 
 // 创建并导出jmApi实例
