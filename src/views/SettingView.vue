@@ -165,40 +165,7 @@ function goAbout() {
     <h1 class="title">设置</h1>
 
     <div class="options">
-      <!-- 主题配色 -->
-      <div class="option">
-        <span class="option-label">主题配色：</span>
-        <div class="theme-list">
-          <button
-            v-for="t in themeOptions"
-            :key="t.value"
-            class="theme-item"
-            :class="{ active: theme === t.value }"
-            @click="pickTheme(t.value)"
-          >
-            <span class="theme-dot" :style="{ background: t.color }"></span>
-            <span>{{ t.name }}</span>
-          </button>
-          <div
-            v-for="ct in customThemes"
-            :key="ct.id"
-            class="theme-item theme-item-custom"
-            :class="{ active: theme === `custom:${ct.id}` }"
-            @click="pickTheme(`custom:${ct.id}`)"
-          >
-            <span
-              class="theme-dot"
-              :style="{ background: `linear-gradient(135deg, ${ct.colors.bg} 50%, ${ct.colors.accent} 50%)` }"
-            ></span>
-            <span>{{ ct.name }}</span>
-            <span class="theme-edit" title="编辑" @click.stop="openCustomEditor(ct)">✎</span>
-          </div>
-          <button class="theme-item theme-item-add" @click="openCustomEditor(null)">
-            ＋ 自定义
-          </button>
-        </div>
-        <p class="section-tip">可保存多套自定义主题，点击「✎」修改配色，保存后立即应用</p>
-      </div>
+      <h2 class="setting-group-title">阅读与显示</h2>
 
       <!-- ★ 漫画阅读（可点击，进入独立页面） -->
       <div class="option option-clickable" @click="goReader">
@@ -237,6 +204,43 @@ function goAbout() {
           Blob 加载：先取图片字节再渲染，可避免解密失败与 base64 内存膨胀；切换后重新进入章节生效
         </p>
       </div>
+
+      <!-- 主题配色 -->
+      <div class="option">
+        <span class="option-label">主题配色：</span>
+        <div class="theme-list">
+          <button
+            v-for="t in themeOptions"
+            :key="t.value"
+            class="theme-item"
+            :class="{ active: theme === t.value }"
+            @click="pickTheme(t.value)"
+          >
+            <span class="theme-dot" :style="{ background: t.color }"></span>
+            <span>{{ t.name }}</span>
+          </button>
+          <div
+            v-for="ct in customThemes"
+            :key="ct.id"
+            class="theme-item theme-item-custom"
+            :class="{ active: theme === `custom:${ct.id}` }"
+            @click="pickTheme(`custom:${ct.id}`)"
+          >
+            <span
+              class="theme-dot"
+              :style="{ background: `linear-gradient(135deg, ${ct.colors.bg} 50%, ${ct.colors.accent} 50%)` }"
+            ></span>
+            <span>{{ ct.name }}</span>
+            <span class="theme-edit" title="编辑" @click.stop="openCustomEditor(ct)">✎</span>
+          </div>
+          <button class="theme-item theme-item-add" @click="openCustomEditor(null)">
+            ＋ 自定义
+          </button>
+        </div>
+        <p class="section-tip">可保存多套自定义主题，点击「✎」修改配色，保存后立即应用</p>
+      </div>
+
+      <h2 class="setting-group-title">网络与数据</h2>
 
       <!-- ★ API 代理（可点击，进入独立页面） -->
       <div class="option option-clickable" @click="goApiProxy">
@@ -288,6 +292,8 @@ function goAbout() {
           {{ cacheSizeDetail }}；清理会同时删除临时文件与网页缓存的图片（Android / iOS 清理 WebView 缓存，Web 端由浏览器管理）
         </p>
       </div>
+
+      <h2 class="setting-group-title">其他</h2>
 
       <!-- 开发者日志 -->
       <div class="option option-action">

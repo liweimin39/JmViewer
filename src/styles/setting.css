@@ -17,6 +17,19 @@
   padding: 8px 0;
 }
 
+/* 设置分组标题 */
+.setting-group-title {
+  margin: 18px 0 4px;
+  padding: 0 20px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--theme-text-muted);
+}
+.setting-group-title:first-child {
+  margin-top: 6px;
+}
+
 /* ============ 普通选项 ============ */
 .option {
   width: 100%;
